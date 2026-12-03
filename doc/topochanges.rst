@@ -7,8 +7,6 @@ Changes to topo and dtopo handling (planned for v5.15.0)
 Many changes are being implemented in the way topo and dtopo
 files are handled, in both the Python tools and the Fortran code.
 
-**Need to rewrite some of this in view of the new `TopoFile` and `DTopoFile`
-classes.**
 
 .. warning :: Some of this work is still being debugged and code
    on the master branch may not work as advertised.  Interfaces
@@ -23,16 +21,31 @@ classes.**
    - :ref:`topo_order`
    - :ref:`dtopo`
    - :ref:`dtopotools_module`
+   - The file `$CLAW/geoclaw/dev/design/topo_input_roadmap.md`
 
 Major changes to topo file handling
 ===================================
+
+ New classes `TopoFile` and `DTopoFile`
+ --------------------------------------
+New Python classes `geoclaw.topotools.TopoFile`
+and `geoclaw.dtopotools.DTopoFile`
+have been introduced to distinguish the files containing data
+about topo or dtopo files
+from the objects of class `geoclaw.topotools.Topography` or
+`geoclaw.dtopotools.DTopography` that are used from Python
+objects that are read in from a file,
+or created by other means. Check the documentation for changes
+to functions (and their arguments) and other attributes now
+available for these four classes.
 
 Cropping and coarsening or minor adjustments to a topo DEM
 ----------------------------------------------------------
 
 In the Fortran GeoClaw code, rather than specifying a list of
 topo files in `setrun.py`, we now list a set of topo grids to
-create in Fortran.  
+create in Fortran.
+
 Each topography grid comes from a particular file, but has
 additional parameters indicating if the DEM in the file should
 be cropped or coarsened to create the topo grid (along with
@@ -64,7 +77,6 @@ Improvements have also been made in how netCDF files are used
 in both Python and Fortran.  See :ref:`netcdf_input`.
 
 
-
 Ordering of topo DEM priorities
 -------------------------------
 
@@ -92,28 +104,44 @@ See :ref:`netcdf_input`.
 
 
 
-Copied from :ref:`changes_to_master`
+Copied from :ref:`release_5_15_0`
 ====================================
 
 
-- **Topography preprocessing attributes.**
-  :class:`~clawpack.geoclaw.topotools.Topography` now supports seven
-  preprocessing attributes (``crop_extent``, ``coarsen``, ``buffer``,
-  ``align``, ``x_shift``, ``z_shift``, ``negate_z``) that are applied
-  automatically when :meth:`~clawpack.geoclaw.topotools.Topography.read`
-  loads a file.  See :ref:`setrun_topo_preprocessing` for the full table
-  and :ref:`topotools` for usage examples and operation order.
+- **Specifying topo or dtopo operations in setrun.**
+  Rather than having to preprocess DEMs to create topofiles that are cropped,
+  subsampled, or otherwise modified before passing them to the GeoClaw Fortran
+  code, many operations can now be specified in `setrun.py`. In addition to
+  still supporting adding lists of the form `[topo_type, topo_path]` to
+  `rundata.topo_data` in `setrun.py`, it is now possible to add objects of
+  class `geoclaw.topotools.TopoFile` that have attributes `topo_type` and `topo_path` but also several others: `crop_extent`, `coarsen`, `buffer`,
+  `align`, `x_shift` (e.g. to shift longitude by 360 from W to E), `z_shift`,
+  and `negate_z`.  These control how the data is processed as it is read in
+  to Python, and also how it will be processed as it is read into the Fortran
+  code when these are specified in `setrun.py`. Objects of class
+  `geoclaw.dtopotools.DTopoFile` support a subset of these attributes.
+  See the documentation and :ref:`setrun_topo_preprocessing`.
+
+- **NetCDF support.** 
+  NetCDF versions of topo files or dtopo files can now be read directly
+  in Fortran (if you have netCDF properly installed), by specifying
+  `topo_type==4` or `dtopo_type==4` respectively.  Python objects of class
+  `geoclaw.topotools.Topography` or `geoclaw.dtopotools.DTopography` can
+  also be written out in this format.
+
 
 - **CF-aware NetCDF reading.**
   NetCDF topography files (``topo_type=4``) are now read via
   :class:`~clawpack.geoclaw.netcdf_utils.TopoInspector`, which auto-detects
-  coordinate variable names using CF conventions (``standard_name``, ``axis``,
+  coordinate variable names using
+  `Climate and Forecast (CF) Conventions <https://cfconventions.org/>`_ 
+  (``standard_name``, ``axis``,
   and common fallback names).  Files with non-standard coordinate names and
   non-standard dimension orders are handled automatically.
   :meth:`~clawpack.geoclaw.topotools.Topography.read_header` also uses CF
   detection for type-4 files, enabling a lazy-load pattern where coordinates
   are available without loading the elevation array.
-  See :ref:`topotools` for an example.
+  See :ref:`topotools` for an example.  Units are also supported.
 
 - **Python-owned priority ordering.**
   Topography files in ``topo.data`` are now sorted entirely in Python by
@@ -125,19 +153,12 @@ Copied from :ref:`changes_to_master`
   user-specified list order; when used, the finest (highest-resolution) file
   should be listed last.  See :ref:`topo_order`.
 
-- **topo_type=1 deprecated.**
-  Reading and writing ``topo_type=1`` (``x y z`` one-point-per-line ASCII)
-  now emit a ``DeprecationWarning``.  Setting any preprocessing attribute
-  before reading a type-1 file raises ``NotImplementedError``.  To convert::
-
-      topo = Topography()
-      topo.read('old.tt1', topo_type=1)   # gives DeprecationWarning
-      topo.write('new.tt2', topo_type=2)
-
 - **New** ``topo.data`` **format.**
-  Each per-file block in ``topo.data`` now contains 9 lines (up from 2),
-  recording all preprocessing attributes.  See :ref:`topodata_format` for
-  the complete format specification.
+  Each per-file block in ``topo.data`` now contains several lines
+  recording all preprocessing attributes.  If a topofile is used more than
+  once (e.g. with different `crop_extent` or `coarsen` parameters),
+  then the file appears more than once in `topo.data`. 
+  See :ref:`topodata_format` for the complete format specification.
 
 - **dtopo NetCDF (**\ ``dtopo_type=4``\ **).**
   :class:`~clawpack.geoclaw.dtopotools.DTopography` reads and writes
@@ -159,3 +180,4 @@ Copied from :ref:`changes_to_master`
   A NetCDF backend engine is now selected explicitly, so a valid file opens
   even when its name uses a non-standard extension (e.g. ``.dtt3``) that
   xarray's extension-based engine guessing would not recognize.
+

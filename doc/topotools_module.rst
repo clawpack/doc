@@ -16,54 +16,147 @@ topotools module for working with topography data
 Preprocessing attributes
 ~~~~~~~~~~~~~~~~~~~~~~~~~
 
-:class:`~clawpack.geoclaw.topotools.Topography` objects support seven
-preprocessing attributes that are applied automatically by
-:meth:`~clawpack.geoclaw.topotools.Topography.read` in this order:
+Class :class:`~clawpack.geoclaw.topotools.Topography` objects are used to store
+topography arrays within Python.
 
-1. ``negate_z`` — flip sign of Z (independent of ``topo_type < 0``).
+The new class :class:`~clawpack.geoclaw.topotools.TopoFile` has been
+introduced in v5.15.0 to contain information that should be used when
+reading a topofile into Python.  This class can also be used within `setrun.py`
+to specify how a file should be read into the Fortran GeoClaw code, and
+what preprocessing should be applied before allocating Fortran arrays and
+actually storing the *topography grid* that will be used for setting
+topography values in computational cells.  Examples of both usages are
+given below.
+
+The `TopoFile` class supports seven
+preprocessing attributes that are applied automatically when the file is read,
+in this order:
+
+1. ``negate_z`` — flip sign of Z
+   (independent of the old ``topo_type < 0`` kludge).
 2. ``z_shift`` — add a constant to all non-missing Z values.
 3. ``x_shift`` — add a constant to all x coordinates.
-4. ``crop_extent``, ``buffer``, ``align``, ``coarsen`` — crop and subsample
-   via :meth:`~clawpack.geoclaw.topotools.Topography.crop`.
+4. ``crop_extent``, ``buffer``, ``align``, ``coarsen`` — crop and subsample,
+   similar to what is done by
+   :meth:`~clawpack.geoclaw.topotools.Topography.crop`.
 
-Set them before calling ``read()``::
+Set them before calling ``read()``, e.g.::
 
-   from clawpack.geoclaw.topotools import Topography
+   from clawpack.geoclaw import topotools
 
-   topo = Topography()
-   topo.crop_extent = [-100., -60., 10., 50.]
-   topo.coarsen = 2
-   topo.z_shift = 10.0
-   topo.read('bathymetry.nc', topo_type=4)
+   topofile = topotools.TopoFile()
+   topofile.path = 'bathymetry.nc'
+   topofile.topo_type = 4
+   topofile.crop_extent = [-100., -60., 10., 50.]
+   topofile.coarsen = 2     # subsample original grid resolution
+   topofile.z_shift = 10.0  # adjust sea level
+   topofile.x_shift = 360   # convert to Longitude E
+   topo = topofile.read()
+
+This will create a new object `topo` of class
+:class:`~clawpack.geoclaw.topotools.Topography`.
+This object will have attributes appropriate to the actual topography array
+`topo.Z` (with coordinates `topo.X` and `topo.Y`).  In particular:
+
+- `topo.extent` will be the extent of the based on `topo.X` and `topo.Y`,
+  possibly `[260, 300, 10, 50]` (since longitude was shifted by 360 degrees),
+  or slightly smaller, depending on the grid registration.
+
+- `topo.delta` will be `(dx,dy)`, the grid spacing after the coarsening by 2.
 
 See :ref:`setrun_topo_preprocessing` for a full attribute table with types
 and defaults, and non-obvious behavior notes.
 
+**Reading via `topotools.Topography.read()`:**
 
-Lazy-load pattern for NetCDF (read_header)
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+For convenience and backward compatibility, you can also read in a file in
+Python with the same preprocessing as above by specifying them as arguments
+to `topotools.Topography.read()`, e.g.::
+
+   topo = topotools.Topography(path='bathymetry.nc',
+                               topo_type=4,
+                               crop_extent=[-100., -60., 10., 50.],
+                               coarsen=2,
+                               z_shift=10.,
+                               x_shift=360)
+
+**Using in setrun:**
+
+The `TopoFile` class can also be used in `setrun.py`: Set up a 
+`TopoFile` object and then add it to the list `rundata.topo_data.topofiles`
+of files to be read in by the Fortran, e.g.::
+
+   topofile = topotools.TopoFile()
+   topofile.path = 'bathymetry.nc'
+   topofile.topo_type = 4
+   topofile.crop_extent = [-100., -60., 10., 50.]
+   topofile.coarsen = 2     # subsample original grid resolution
+   topofile.z_shift = 10.0  # adjust sea level
+   topofile.x_shift = 360   # convert to Longitude E
+   rundata.topo_data.topofiles.append(topofile)
+
+Note that one can also still add simple lists (or tuples) of the form
+`[topo_type, topo_path]` to `rundata.topo_data.topofiles` (so this should
+be backward compatible for old `setrun.py` files).  For example, in addition
+to the above we could add::
+
+   rundata.topo_data.topofiles.append([3, 'topofile2.asc'])
+
+**Format of `topo.data`:** 
+The format of the `topo.data` file that is created by executing `setrun.py`
+(e.g. via `make data`) and that is then read into Fortran has changed to
+include parameters that will now be needed by the Fortran to process the
+the data as it is read in, so that the topography grids stored in Fortran
+will agree with what you would see in Python if the `topofile.read()` function
+is used.
+
+Note the following:
+- If the old style `[topo_type, topo_path]` is used to specify a topofile
+  then the entire file will be read and used in Fortran,
+  without any preprocessing.
+- With the new `TopoFile` approach, the same `topo_path` can be used multiple
+  times, e.g. if it should be cropped in two different ways to create two
+  smaller topo grids in Fortran from the same large DEM.
+- Currently it is required that `topofile.crop_extent` is contained within
+  the actual extent of data in the file specified by `topofile.path`,
+  and if not an exception is raised when the file is read.
+  (This may be relaxed in the future to support automatic
+  cropping to the intersection of the specified `crop_extent` and the file's
+  extent.)
+
+
+**Include an example of `topo.data` and more discussion.**
+
+
+Reading just the header
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+To determine the extent and resolution of a topo file, for example, you
+can read the header (or netCDF data attributes) using the method
+`:meth:`~clawpack.geoclaw.topotools.TopoFile.read_header`, e.g. ::
+
+   topofile = topotools.TopoFile()
+   topofile.path = 'bathymetry.nc'
+   topofile.topo_type = 4
+
+   topo = topofile.read_header()
+
+This quickly sets attributes such as `topo.extent` and `topo.delta`
+without reading all the data.  But note that if you try to access `topo.Z`,
+the entire data file will be read in order to set this (or at least the
+specified subset if you previously set `topofile.crop_extent`).
+
+Reading headers is used internally when generating `topo.data` from `setrun.py`,
+for example, to check extents and
+by ``TopographyData._compute_priority_order`` to check resolutions, for example.
 
 For NetCDF files (``topo_type=4``),
 :meth:`~clawpack.geoclaw.topotools.Topography.read_header` uses
 :class:`~clawpack.geoclaw.netcdf_utils.TopoInspector` to detect coordinate
 variable names via CF conventions (``standard_name``, ``axis``, or common
-fallback names such as ``lon``/``lat``, ``x``/``y``).  After calling
-``read_header()``, ``extent`` and ``delta`` are populated without loading the
-elevation array.  Accessing ``Z`` triggers a deferred ``read()``:
+fallback names such as ``lon``/``lat``, ``x``/``y``). 
 
-.. code-block:: python
-
-   topo = Topography()
-   topo.path = 'large_dem.nc'
-   topo.topo_type = 4
-   topo.read_header()     # fast: reads coordinate arrays only
-   print(topo.extent)     # available immediately
-   print(topo.delta)      # available immediately
-   z = topo.Z             # triggers full read on first access
-
-This pattern is also used internally by ``TopographyData._compute_priority_order``
-to determine file resolution without loading elevation data.
-
+**NEEDS UPDATING BELOW**
 
 Vertical datum metadata
 ~~~~~~~~~~~~~~~~~~~~~~~~~

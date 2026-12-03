@@ -129,7 +129,7 @@ Changes to geoclaw
 ------------------
 
 - **Boussinesq solver without PETSc.**
-  The Boussinesq solvers introduced in GeoClaw in Version 5.10.0
+  The 2D Boussinesq solvers introduced in GeoClaw in Version 5.10.0
   required the PETSc package for solving large linear systems of
   equations in each time step to compute correction terms to the
   shallow water equations. PETSc is a powerful package but can also

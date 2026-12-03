@@ -4,11 +4,38 @@
 Boussinesq solvers in Two Space Dimensions
 *********************************************
 
-.. warning :: The PETSc version required and the set of environment variables
-   that must be set to use the 2D Boussinesq solvers changed in Version 5.12.0.
-   PETSc Version 3.20 (or later) should now be used.
-   This documentation has been updated, and see also
-   `$CLAW/geoclaw/examples/bouss/README.txt` for additional setup information.
+New version in 5.15.0, not requiring PETSc
+------------------------------------------
+
+The 2D Boussinesq solvers introduced in GeoClaw in Version 5.10.0
+required the PETSc package for solving large linear systems of
+equations in each time step to compute correction terms to the
+shallow water equations.  PETSc is a powerful package but can also
+be difficult to install, and requires the use of MPI in addition
+to the OpenMP parallelization used elsewhere in Clawpack.
+
+In Version 5.15.0, a stand-alone linear solver is included as the default
+option that can be used instead of PETSc. Tests show that this
+preconditioned GMRES method performs comparably to PETSc on several
+test problems. 
+
+As a result, the new solver is now the default in the example
+`$CLAW/geoclaw/examples/bouss/radial_flat` included with GeoClaw,
+which is specified in `setrun.py` via::
+
+  rundata.bouss_data.bouss_solver = 1       # 1=GMRES
+
+The PETSc solver is still available and can be used as before by setting::
+
+  rundata.bouss_data.bouss_solver = 3       # 3=PETSc
+
+
+See below for further instructions specific to the PETSc version.
+
+
+
+Overview
+--------
 
 As of Version 5.10.0, GeoClaw includes the option to solve a
 dispersive Boussinesq-type equation known as Serre-Green-Naghdi (SGN)
@@ -56,10 +83,6 @@ equations and variables is 5 instead of 3.  This change must be made in
 `setrun.py`, along with other changes discussed below, in order to use
 the Boussinesq solvers.
 
-Currently the only linear system solver supported for solving the large
-sparse elliptic systems is `PETSc <https://petsc.org/release/>`_,
-which can use MPI to solve these these systems. Using the Boussinesq solvers
-requires these prerequesites, as discussed further in :ref:`bouss2d_prereqs`.
 
 See [BergerLeVeque2023]_ for more discussion of the equations solved and the
 AMR algorithms developed for these equations.
@@ -128,9 +151,9 @@ and perhaps further investigating the stability issues.
 Using the 2d Boussinesq code
 ----------------------------
 
-Provided the :ref:`bouss2d_prereqs` have been installed, switching from the
-SWE to a Boussinesq solver in GeoClaw requires only minor changes to
-`setrun.py` and the `Makefile`.
+Switching from the shallow water equations (SWE)
+to a Boussinesq solver in GeoClaw requires only minor changes to
+`setrun.py` and the `Makefile`.  (Possibly more to use :ref:`bouss2d_petsc`.)
 
 See the files in `$CLAW/geoclaw/examples/bouss/radial_flat` for an example.
 
@@ -162,7 +185,7 @@ directly)::
     rundata.bouss_data.bouss_min_level = 1    # coarsest level to apply bouss
     rundata.bouss_data.bouss_max_level = 10   # finest level to apply bouss
     rundata.bouss_data.bouss_min_depth = 10.  # depth (meters) to switch to SWE
-    rundata.bouss_data.bouss_solver = 3       # 3=PETSc
+    rundata.bouss_data.bouss_solver = 1       # 1=GMRES
     rundata.bouss_data.bouss_tstart = 0.      # time to switch from SWE
 
 These parameters are described below:
@@ -197,8 +220,10 @@ These parameters are described below:
   solve and no dispersive correction terms are calculated for this cell.
   This is discussed further below in :ref:`bouss2d_switch`.
 
-- `bouss_solver`: What linear system solver to use. Currently only the value
-  3 for `PETSc`_ is recognized.
+- `bouss_solver`: What linear system solver to use. As of v5.15.0, we
+  recommend using 1 for the stand-alone GMRES solver that works with no
+  additional dependencies.  To use 3 for `PETSc`, see the section
+  :ref:`bouss2d_petsc` below.
 
 - `bouss_tstart`: The time `t` at which to start applying Boussinesq terms.
   Normally you will want this to be less than or equal to `t0`, the starting
@@ -215,7 +240,8 @@ Makefile
 
 You can copy the `Makefile` from
 `$CLAW/geoclaw/examples/bouss/radial_flat/Makefile` and make any adjustments
-needed.
+needed. (But note that a more complicated Makefile is needed if
+you are :ref:`bouss2d_petsc`.)
 
 This `Makefile` reads in the standard Boussinesq solver file
 `$CLAW/geoclaw/src/2d/bouss/Makefile.bouss`, which lists the Fortran modules
@@ -223,6 +249,45 @@ and source code files that are used by default from the library
 `$CLAW/geoclaw/src/2d/bouss`, or from `$CLAW/amrclaw/src/2d` or
 `$CLAW/geoclaw/src/2d/shallow` in the case of files that did not need to
 be modified for the Boussinesq code.
+
+
+
+.. _bouss2d_switch:
+
+Wave breaking and switching to SWE
+----------------------------------
+
+The `bouss_min_depth` parameter is needed because in very shallow water, and for
+modeling onshore inundation, the Boussinesq equations are not suitable.
+So some criterion is needed to drop these correction terms and revert to
+solving SWE near shore.  Many different approaches have been used in the
+literature.  So far we have only implemented the simplest commonly used approach,
+which is to revert to SWE in any grid cell where the initial water depth (at
+the initial time) is less than `bouss_min_depth`.
+
+
+Examples
+--------
+
+In addition to one example application included in GeoClaw, found in the
+directory `$CLAW/geoclaw/examples/bouss/radial_flat`, several other examples
+of usage can be found in the code repository
+https://github.com/rjleveque/ImplicitAMR-paper, which was
+developed to accompany the paper [BergerLeVeque2023]_.
+
+
+
+.. _bouss2d_petsc:
+
+Using PETSc solvers
+^^^^^^^^^^^^^^^^^^^
+
+To use the PETSc solvers, in addition to specifying `bouss_solver = 3`
+in `setrun.py`, it is necessary to modify the `Makefile` substantially
+(in addition to installing PETSc).
+
+The example `$CLAW/geoclaw/examples/bouss/radial_flat` contains a sample
+`Makefile_petsc` illustrating this.
 
 The `Makefile` uses several variables that must be set either by hardwiring
 them in the `Makefile` or as environment variables in the shell from
@@ -267,12 +332,7 @@ executable `$EXE` with MPI, and `BOUSS_MPI_PROCS` is the number of MPI
 processes to use.
 
 
-.. _bouss2d_prereqs:
-
-Prerequisites for the 2d Boussinesq code
-----------------------------------------
-
-Currently the only linear solver supported is `PETSc`, so this must be
+To use the `PETSc` solvers, this package must be
 installed, see `<https://petsc.org/release/install/>`__ for instructions
 and also note the `PETSc prerequisites
 <https://petsc.org/release/install/install_tutorial/#prerequisites>`__.
@@ -288,25 +348,8 @@ variables or directly in the `Makefile`.
 See the PETSc documentation page
 `Environmental Variables $PETSC_DIR And $PETSC_ARCH <https://petsc.org/release/install/multibuild/#environmental-variables-petsc-dir-and-petsc-arch>`__.
 
-.. _bouss2d_switch:
-
-Wave breaking and switching to SWE
-----------------------------------
-
-The `bouss_min_depth` parameter is needed because in very shallow water, and for
-modeling onshore inundation, the Boussinesq equations are not suitable.
-So some criterion is needed to drop these correction terms and revert to
-solving SWE near shore.  Many different approaches have been used in the
-literature.  So far we have only implemented the simplest commonly used approach,
-which is to revert to SWE in any grid cell where the initial water depth (at
-the initial time) is less than `bouss_min_depth`.
-
-
-Examples
---------
-
-In addition to one example application included in GeoClaw, found in the
-directory `$CLAW/geoclaw/examples/bouss/radial_flat`, several other examples
-of usage can be found in the code repository
-https://github.com/rjleveque/ImplicitAMR-paper, which was
-developed to accompany the paper [BergerLeVeque2023]_.
+.. warning :: The PETSc version required and the set of environment variables
+   that must be set to use the 2D Boussinesq solvers changed in Version 5.12.0.
+   PETSc Version 3.20 (or later) should now be used.
+   This documentation has been updated, and see also
+   `$CLAW/geoclaw/examples/bouss/README.txt` for additional setup information.
