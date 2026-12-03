@@ -37,6 +37,8 @@ can also be referenced with the single DOI
 `10.17605/osf.io/kmw6h <https://doi.org/10.17605/osf.io/kmw6h>`__.
 See :ref:`citing` for more information on how best to cite Clawpack.
 
+* :ref:`release_5_15_0`  -- TBD
+  `[DOI 10.5281/zenodo.TBD] <https://doi.org/10.5281/zenodo.TBD>`_
 * :ref:`release_5_14_0`  -- January 26, 2026
   `[DOI 10.5281/zenodo.18382457] <https://doi.org/10.5281/zenodo.18382457>`_
 * :ref:`release_5_13_1`  -- September 12, 2025

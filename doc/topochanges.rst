@@ -7,6 +7,9 @@ Changes to topo and dtopo handling (planned for v5.15.0)
 Many changes are being implemented in the way topo and dtopo
 files are handled, in both the Python tools and the Fortran code.
 
+**Need to rewrite some of this in view of the new `TopoFile` and `DTopoFile`
+classes.**
+
 .. warning :: Some of this work is still being debugged and code
    on the master branch may not work as advertised.  Interfaces
    and parameter names are still evolving.  Please test this code
@@ -28,7 +31,8 @@ Cropping and coarsening or minor adjustments to a topo DEM
 ----------------------------------------------------------
 
 In the Fortran GeoClaw code, rather than specifying a list of
-topo files in `setrun.py`, we now list a set of topo grids. 
+topo files in `setrun.py`, we now list a set of topo grids to
+create in Fortran.  
 Each topography grid comes from a particular file, but has
 additional parameters indicating if the DEM in the file should
 be cropped or coarsened to create the topo grid (along with
@@ -81,8 +85,10 @@ Major changes to dtopo file handling
 NetCDF file handling
 --------------------
 
-Improvements have also been made in how netCDF files are used
-in both Python and Fortran.  See :ref:`netcdf_input`.
+Improvements have also been made in allowing use of netCDF files for
+dtopo files. Like topo files, these can now be provided directly to the
+Fortran code. 
+See :ref:`netcdf_input`.
 
 
 
