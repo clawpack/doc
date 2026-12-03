@@ -229,6 +229,7 @@ Changes to geoclaw
   xarray's extension-based engine guessing would not recognize.
 
 - **Many other minor changes and bug fixes.**  
+
 See `geoclaw diffs <https://github.com/clawpack/geoclaw/compare/v5.14.0...master>`_
 
 Changes to PyClaw
