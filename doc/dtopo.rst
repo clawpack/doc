@@ -4,14 +4,17 @@
 Moving topography displacement files
 *****************************************************************
 
-.. warning ::  Many changes are being implemented in the way topo and dtopo
+.. warning ::  Many changes are being implemented in v5.15.0 that change
+  the way topo and dtopo
   files are handled, in both the Python tools and the Fortran code.
   See :ref:`topochanges` for a summary.
+  **This documentation needs updating.**
 
 .. seealso::
    - :ref:`dtopotools_module`
-   - :ref:`topo`
+   - :ref:`netcdf_input`
    - :ref:`tsunamidata`
+   - :ref:`topo`
 
 
 For tsunami generation a *dtopo file* is often used to specify the

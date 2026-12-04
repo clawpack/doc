@@ -4,7 +4,8 @@
 topotools module for working with topography data
 =================================================
 
-.. warning ::  Many changes are being implemented in the way topo and dtopo
+.. warning ::  Many changes are being implemented in v5.15.0 that change
+  the way topo and dtopo
   files are handled, in both the Python tools and the Fortran code.
   See :ref:`topochanges` for a summary.
   
