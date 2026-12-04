@@ -72,7 +72,9 @@ In ``setrun.py`` each topo grid is a
 :class:`~clawpack.geoclaw.topotools.TopoFile`, for example
 ``TopoFile('gebco.nc', 4, crop_extent=[-100., -60., 10., 50.], coarsen=2)``,
 and dtopo files are listed the same way with
-:class:`~clawpack.geoclaw.dtopotools.DTopoFile`.  See
+:class:`~clawpack.geoclaw.dtopotools.DTopoFile`.  
+
+See :ref:`topotools_module` for more examples,
 :ref:`setrun_topo_preprocessing` for a full table of the settings with types
 and defaults, and non-obvious behavior notes, and :ref:`topodata_format` for
 how they are recorded in ``topo.data`` and ``dtopo.data``.
