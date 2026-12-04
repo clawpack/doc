@@ -118,6 +118,7 @@ will agree with what you would see in Python if the `topofile.read()` function
 is used.
 
 Note the following:
+
 - If the old style `[topo_type, topo_path]` is used to specify a topofile
   then the entire file will be read and used in Fortran,
   without any preprocessing.
@@ -140,7 +141,7 @@ Reading just the header
 
 To determine the extent and resolution of a topo file, for example, you
 can read the header (or netCDF data attributes) using the method
-`:meth:`~clawpack.geoclaw.topotools.TopoFile.read_header`, e.g. ::
+:meth:`~clawpack.geoclaw.topotools.TopoFile.read_header`, e.g. ::
 
    topofile = topotools.TopoFile()
    topofile.path = 'bathymetry.nc'
@@ -205,7 +206,6 @@ raises ``ValueError``, as does a per-axis ``stride``, which is no longer
 supported.
 
 .. note::
-
    ``Topography.extent`` itself is *not* deprecated.  It remains the read-only
    property giving the spatial bounds of the already-loaded data.  What is
    deprecated is its use as a *crop input*; the crop you request is
@@ -236,7 +236,7 @@ datum, since mixing vertical references without converting between them is a
 likely error.
 
 
-.. deprecated::
+.. deprecated:: 5.15.0
    ``topo_type=1`` (three-column ``x y z`` ASCII, one point per line) is
    deprecated.  Reading emits a ``DeprecationWarning``; writing also emits a
    ``DeprecationWarning``; setting any preprocessing attribute before reading
