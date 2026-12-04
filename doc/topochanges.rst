@@ -26,8 +26,9 @@ files are handled, in both the Python tools and the Fortran code.
 Major changes to topo file handling
 ===================================
 
- New classes `TopoFile` and `DTopoFile`
- --------------------------------------
+New classes `TopoFile` and `DTopoFile`
+--------------------------------------
+
 New Python classes `geoclaw.topotools.TopoFile`
 and `geoclaw.dtopotools.DTopoFile`
 have been introduced to distinguish the files containing data
