@@ -68,8 +68,14 @@ This has several advantages:
   you no longer need two versions of the large file with only one
   change in the header.
 
-See :ref:`setrun_topo_preprocessing` for a full attribute table with types
-and defaults, and non-obvious behavior notes.
+In ``setrun.py`` each topo grid is a
+:class:`~clawpack.geoclaw.topotools.TopoFile`, for example
+``TopoFile('gebco.nc', 4, crop_extent=[-100., -60., 10., 50.], coarsen=2)``,
+and dtopo files are listed the same way with
+:class:`~clawpack.geoclaw.dtopotools.DTopoFile`.  See
+:ref:`setrun_topo_preprocessing` for a full table of the settings with types
+and defaults, and non-obvious behavior notes, and :ref:`topodata_format` for
+how they are recorded in ``topo.data`` and ``dtopo.data``.
 
 NetCDF file handling
 --------------------
@@ -144,6 +150,71 @@ Copied from :ref:`release_5_15_0`
   are available without loading the elevation array.
   See :ref:`topotools` for an example.  Units are also supported.
 
+- **Remote-DEM fetch helper;** ``read_netcdf`` **deprecated.**
+  :func:`~clawpack.geoclaw.topotools.fetch_remote_topo` resolves a nickname
+  (a key of ``topotools.remote_topo_urls``), URL, or local path and reads it
+  through the ``topo_type=4`` path, returning a
+  :class:`~clawpack.geoclaw.topotools.Topography` with the requested
+  ``crop_extent``/``coarsen``/``buffer``/``align`` applied.  The older
+  :func:`~clawpack.geoclaw.topotools.read_netcdf` is now a thin shim over it
+  that emits a ``DeprecationWarning``.  In ``etopotools``,
+  :func:`~clawpack.geoclaw.etopotools.fetch_etopo` is a convenience wrapper for
+  the etopo netCDF datasets, and
+  :func:`~clawpack.geoclaw.etopotools.etopo1_download` now always returns a
+  ``Topography``.  Because ``fetch_remote_topo`` uses the ``topo_type=4``
+  reader, the elevation variable must be in meters (or supply ``assume_units``
+  via ``nc_params``).  See :ref:`topo`.
+
+- **Unified coarsening and alignment;** ``stride`` **deprecated.**
+  :meth:`~clawpack.geoclaw.topotools.Topography.read` now accepts
+  ``crop_extent``, ``coarsen``, ``buffer`` and ``align`` directly as keyword
+  arguments; passing one is equivalent to setting the attribute of the same
+  name before calling ``read()``.  ASCII (``topo_type`` 2 or 3) and NetCDF
+  (``topo_type=4``) reads of the same data now return identical ``x``, ``y``
+  and ``Z`` for the same ``coarsen`` and ``align``: both drive off a single
+  shared index computation, so the type-4 lazy hyperslab (including files that
+  store latitude north-to-south) and
+  :meth:`~clawpack.geoclaw.topotools.Topography.crop` agree by construction.
+  Previously the NetCDF-only ``stride`` argument silently did nothing for ASCII
+  reads and used a different alignment convention, so the two paths could
+  disagree by a fraction of a coarsened cell.
+
+  ``stride`` is deprecated in favor of the scalar ``coarsen`` and emits a
+  ``DeprecationWarning``.  Per-axis striding is no longer supported and raises
+  ``ValueError``, as does passing both ``stride`` and a conflicting ``coarsen``.
+
+  .. warning::
+
+     This changes NetCDF behavior when no alignment is requested.  ``align=None``
+     (the default) starts the coarsened grid at the requested ``crop_extent``,
+     matching ASCII, ``crop()`` and the old ``read_netcdf``.  The old ``stride``
+     instead snapped the grid to the file's first cell.  A script that relied on
+     that implicit snap can now get a grid offset by up to ``coarsen - 1``
+     native cells; pass ``align`` to pin the lattice explicitly.
+
+  Passing ``align=[x, y]`` locks the coarsened grid to that lattice regardless
+  of where the file's first cell falls.  This matters for DEM tiles that carry a
+  few cells outside their nominal edge -- some NCEI CUDEM tiles extend slightly
+  beyond the quarter-degree square they cover -- where coarsening should follow
+  the quarter-degree lattice rather than an unknown offset::
+
+      topo = Topography()
+      topo.read('tile.nc', topo_type=4, crop_extent=[-124.2, -124.0, 47.1, 47.3],
+                coarsen=3, align=[-124.25, 47.0])
+
+  If the file's own grid does not contain the requested lattice point, alignment
+  selects the nearest native point instead of landing on the lattice exactly, so
+  the coarsened grid can sit up to half a native cell off.  It is still
+  deterministic and independent of ``crop_extent``: every crop of a given file
+  coarsens onto the same grid, which is the property that makes neighboring
+  tiles line up.  See :ref:`topotools` and :ref:`setrun_topo_preprocessing`.
+
+- **Remote NetCDF URL fix.**
+  :class:`~clawpack.geoclaw.netcdf_utils.NetCDFInspector` no longer passes
+  remote ``scheme://`` URLs through ``pathlib.Path``, which collapsed
+  ``https://`` to ``https:/`` and prepended the working directory, breaking
+  OPeNDAP/THREDDS reads.
+
 - **Python-owned priority ordering.**
   Topography files in ``topo.data`` are now sorted entirely in Python by
   :meth:`~clawpack.geoclaw.data.TopographyData._compute_priority_order`
@@ -153,10 +224,24 @@ Copied from :ref:`release_5_15_0`
   sorting.  ``rundata.topo_data.override_order = True`` preserves
   user-specified list order; when used, the finest (highest-resolution) file
   should be listed last.  See :ref:`topo_order`.
+ 
+- **topo_type=1 deprecated.**
+  Reading and writing ``topo_type=1`` (``x y z`` one-point-per-line ASCII)
+  now emit a ``DeprecationWarning``.  Passing any crop or shift setting
+  when reading a type-1 file raises ``NotImplementedError``.  To convert::
 
-- **New** ``topo.data`` **format.**
-  Each per-file block in ``topo.data`` now contains several lines
-  recording all preprocessing attributes.  If a topofile is used more than
+      topo = Topography()
+      topo.read('old.tt1', topo_type=1)   # gives DeprecationWarning
+      topo.write('new.tt2', topo_type=2)
+
+- **New** ``topo.data`` **and** ``dtopo.data`` **format.**
+  Every line is ``value =: key``, and Fortran checks each key, so a file
+  from a different GeoClaw version stops the run instead of being misread.
+  Each file block records its settings (11 lines); a netCDF file adds
+  ``nc_`` lines naming its variables and recording its units.  Unset values
+  are written as ``None``.  This also fixes ``align = [0, 0]``, which was
+  ignored by Fortran before.  
+  If a topofile is used more than
   once (e.g. with different `crop_extent` or `coarsen` parameters),
   then the file appears more than once in `topo.data`. 
   See :ref:`topodata_format` for the complete format specification.
@@ -168,8 +253,18 @@ Copied from :ref:`release_5_15_0`
   plain ``xarray.open_dataset`` decodes to ``datetime64``; without it a bare
   ``units = "seconds"`` (simulation-relative) axis is written.  The reader
   scales the time axis by its CF ``units``, fixing an earlier bug where a
-  ``"hours"``/``"minutes"`` axis was misread as seconds.  See
-  :ref:`netcdf_input` and :ref:`dtopo_formats`.
+  ``"hours"``/``"minutes"`` axis was misread as seconds.  Fortran reads the
+  time axis from the file and logs each file's start time, end time and time
+  step to ``fort.geo``.  Simulation t = 0 is set by ``DTopoFile.time_reference``
+  if given; otherwise a duration axis is used as written, a GeoClaw-written
+  dated axis keeps its times, and any other dated axis starts at its first
+  time.  See :ref:`netcdf_input` and :ref:`dtopo_formats`.
+
+- **Met forcing settings are checked like topo and dtopo.**
+  ``GriddedMetForcing`` (``storm.gridded``) checks ``crop_extent`` and the
+  shifts when they are set and refuses a name that is not one of its
+  settings.  On ``Storm``, a name that looks like a typo of a setting
+  (``storm.crop_exent``) raises instead of being silently ignored.
 
 - **NetCDF write dtype control.**
   ``Topography.write(topo_type=4, z_dtype=...)`` and

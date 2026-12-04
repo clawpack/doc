@@ -40,6 +40,9 @@ Changes that are not backward compatible
     has changed, so you should `make data` before running the new
     code.  (This should automatically happen if you use `make
     .output`, for example.)
+    Every line is now ``value =: key`` and Fortran checks each key
+    to help avoid problems that might arise from using old `.data` files.
+    See :ref:`topodata_format`.
 
 
 

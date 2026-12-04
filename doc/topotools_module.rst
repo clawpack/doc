@@ -13,8 +13,8 @@ topotools module for working with topography data
    - :ref:`netcdf_input`
 
 
-Preprocessing attributes
-~~~~~~~~~~~~~~~~~~~~~~~~~
+Reading with crop, coarsen and shift settings
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Class :class:`~clawpack.geoclaw.topotools.Topography` objects are used to store
 topography arrays within Python.
@@ -64,8 +64,82 @@ This object will have attributes appropriate to the actual topography array
 
 - `topo.delta` will be `(dx,dy)`, the grid spacing after the coarsening by 2.
 
-See :ref:`setrun_topo_preprocessing` for a full attribute table with types
-and defaults, and non-obvious behavior notes.
+A ``Topography`` holds the data that was read, not these settings: setting
+``topo.crop_extent`` raises ``AttributeError``.  For a file listed in
+``setrun.py``, the settings live on a
+:class:`~clawpack.geoclaw.topotools.TopoFile`, and ``TopoFile.read()``
+returns the ``Topography`` that Fortran will load, which is useful for
+checking a crop or plotting it::
+
+   from clawpack.geoclaw.topotools import TopoFile
+
+   entry = TopoFile('bathymetry.nc', 4, crop_extent=[-100., -60., 10., 50.],
+                    coarsen=2)
+   rundata.topo_data.topofiles.append(entry)
+   topo = entry.read()        # the grid GeoClaw will use
+
+``align`` deserves particular note.  The default ``align=None`` starts the
+coarsened grid at the requested ``crop_extent``.  Supplying ``align=[x, y]``
+instead pins the coarsened grid to that lattice, regardless of where the
+file's own first cell falls.  This is useful for DEM tiles that extend a few
+cells past their nominal edge, where the coarsened grid should follow, say,
+the quarter-degree lattice rather than an unknown offset::
+
+   topo.read('tile.nc', topo_type=4, crop_extent=[-124.2, -124.0, 47.1, 47.3],
+             coarsen=3, align=[-124.25, 47.0])
+
+See :ref:`setrun_topo_preprocessing` for a table of the settings with types
+and defaults, and notes on non-obvious behavior.
+
+
+.. _topotools_deprecated_args:
+
+Deprecated arguments
+~~~~~~~~~~~~~~~~~~~~~
+
+The vocabulary for cropping and subsampling was unified in this release.  The
+old spellings still work but emit a ``DeprecationWarning``:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 24 24 52
+
+   * - Deprecated
+     - Use instead
+     - Where
+   * - ``filter_region=``
+     - ``crop_extent=``
+     - :meth:`~clawpack.geoclaw.topotools.Topography.read`,
+       :meth:`~clawpack.geoclaw.topotools.Topography.crop`
+   * - ``extent=`` (as a crop input)
+     - ``crop_extent=``
+     - :meth:`~clawpack.geoclaw.topotools.Topography.interp_unstructured`
+   * - ``stride=``
+     - ``coarsen=`` (a single scalar)
+     - :meth:`~clawpack.geoclaw.topotools.Topography.read`
+   * - :func:`~clawpack.geoclaw.topotools.read_netcdf`
+     - :func:`~clawpack.geoclaw.topotools.fetch_remote_topo`
+     - ``topotools``
+   * - ``return_topo=``
+     - nothing; a ``Topography`` is always returned
+     - :func:`~clawpack.geoclaw.etopotools.etopo1_download`
+   * - ``topo_type=1``
+     - ``topo_type`` 2, 3 or 4
+     - reading and writing; see :ref:`topodata_format`
+
+Passing both ``crop_extent`` and one of its deprecated spellings raises
+``TypeError``; passing ``stride`` together with a conflicting ``coarsen``
+raises ``ValueError``, as does a per-axis ``stride``, which is no longer
+supported.
+
+.. note::
+
+   ``Topography.extent`` itself is *not* deprecated.  It remains the read-only
+   property giving the spatial bounds of the already-loaded data.  What is
+   deprecated is its use as a *crop input*; the crop you request is
+   ``crop_extent``.  Keeping the two distinct is the point of the rename — see
+   the "Region terminology" section of the
+   :class:`~clawpack.geoclaw.topotools.Topography` docstring.
 
 **Reading via `topotools.Topography.read()`:**
 
