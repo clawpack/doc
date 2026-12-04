@@ -113,7 +113,20 @@ Changes to riemann
 ------------------
 
 - Rename storm_module to met_forcing_module in GeoClaw Riemann solvers
-- Many changes in Python versions of Riemann solvers used in PyClaw.
+- Other minor changes and bug fixes.
+- Bug fixes in Euler HLLE solvers.  Results computed with these solvers will change.
+  See https://github.com/clawpack/riemann/issues/197 and
+  https://github.com/clawpack/riemann/pull/199
+- Bug fixes in transverse shallow water solvers `rpt2_shallow_bathymetry_fwave.f90`,
+  `rpt2_sw_aug.f90`, and `rpt2_shallow_bathymetry_fwave.f90`.
+  Results computed with these solvers will change.  This does not affect any Geoclaw solvers.
+  See https://github.com/clawpack/riemann/pull/208
+- New tests (`riemann/tests`) call the compiled solvers directly and check
+  properties that every correct solver must satisfy (consistency,
+  conservation, waves summing to the jump, rotation invariance,
+  lake at rest, HLLE wave speeds), and are run by a new GitHub Actions
+  workflow.
+  See https://github.com/clawpack/riemann/pull/198
 - Other minor changes and bug fixes.
 
 See `riemann diffs
