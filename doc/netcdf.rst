@@ -7,12 +7,11 @@ GeoClaw NetCDF Input System
   files are handled, in both the Python tools and the Fortran code.
   See :ref:`topochanges` for a summary.
 
-This document covers the NetCDF input pipeline introduced in the
-``refactor-netcdf-support``
-[PR #701](https://github.com/clawpack/geoclaw/pull/701)
-(merged but not yet released). It has two sections: a user
-guide for scientists who want to use NetCDF files as input, and a developer
-reference for those working on the implementation.
+This document covers the NetCDF input pipeline new in GeoClaw v5.15
+(`geoclaw#701 <https://github.com/clawpack/geoclaw/pull/701>`_ and later
+pull requests).  It has two sections: a user guide for scientists who want
+to use NetCDF files as input, and a developer reference for those working on
+the implementation.
 
 --------------
 
@@ -34,8 +33,9 @@ What GeoClaw handles automatically
    ``hPa``/``mbar`` for pressure, ``knots`` for wind) is converted
    automatically. Python resolves the unit to a single multiplicative scale
    factor; Fortran applies it on read (in-memory Python reads convert
-   directly). A missing or unrecognized unit is still an error -- see the
-   per-variable notes below.
+   directly). An unrecognized unit is an error.  A *missing* unit is read as
+   meters for topography and deformation, with a warning; for met forcing see
+   the notes below.
 -  Longitude conventions: both [-180, 180] and [0, 360] are detected and
    normalized at runtime. You do not need to preprocess the file.
 -  Latitude ordering: both S-to-N and N-to-S are handled correctly.
@@ -57,14 +57,13 @@ What your file must provide
    carrying a CF ``units`` attribute.  Meters (e.g. ``units = "m"``) is the
    contract unit; a variable in a **recognized** non-meter unit such as
    ``km`` or ``cm`` is **converted automatically** on read (a warning is
-   emitted noting the conversion).  Units are still **required** and never
-   assumed: a variable with **no** ``units`` attribute, or one whose unit is
-   unrecognized, is rejected with an error rather than being silently
-   misread.  For a file that is genuinely in meters but merely omits the
-   attribute, opt in explicitly by passing ``assume_units='m'`` to
-   ``TopoInspector`` (or ``nc_params={'assume_units': 'm'}`` to
-   ``Topography.read``); ``assume_units`` also accepts a non-meter unit
-   (e.g. ``'km'``), which is then converted.
+   emitted noting the conversion), and an unrecognized unit is an error.
+   A variable with **no** ``units`` attribute, common in NCEI coastal DEMs,
+   is read as meters with a warning; the magnitude check still catches a
+   file that is clearly in another unit.  Pass ``assume_units`` to
+   ``Topography.read`` (or ``TopoInspector``) to state the unit of such a
+   file: ``'m'`` silences the warning, and another unit (e.g. ``'km'``) is
+   converted.
 -  1D coordinate variables for latitude and longitude with recognizable
    names (``lat``/``latitude``/``y`` and ``lon``/``longitude``/``x`` are
    all detected). Curvilinear (2D coordinate) grids are not currently
@@ -73,30 +72,18 @@ What your file must provide
 Registering a NetCDF topo file in setrun.py
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-If your file meets the above requirements, you can simply use the following in
-``setrun.py``:
+If your file meets the above requirements, list it in ``setrun.py`` like any
+other topography file:
 
 .. code:: python
 
-   rundata.topo_data.topofiles.append([4, 'bathy.nc'])
+   from clawpack.geoclaw.topotools import TopoFile
 
-This matches with what is expected for backwards compatibility.
+   rundata.topo_data.topofiles.append(TopoFile('bathy.nc', 4))
 
-If you want to specify crop bounds, or if GeoClaw cannot find the elevation
-variable automatically, use ``topo_entries()`` to inspect the file:
-
-.. code:: python
-
-   from clawpack.geoclaw.netcdf_utils import TopoInspector
-   with TopoInspector('bathy.nc', crop_bounds=(-100, -60, 15, 35)) as insp:
-       rundata.topo_data.topofiles.extend(insp.topo_entries())
-
-``topo_entries()`` returns a list of ``[4, path, TopoMetadata]`` entries ready
-to pass directly to ``topofiles``.  In the common case the list has one entry,
-but it may contain two when the crop region straddles the file's longitude cut
-point (e.g. a global file cropped across the dateline) — ``extend`` handles
-both cases without extra logic.  GeoClaw's Python layer writes the necessary
-descriptor information into ``topo.data`` automatically.
+``make data`` inspects the file and writes what Fortran needs to read it
+into ``topo.data`` (see :ref:`netcdf_descriptor_block`).  The list form
+``[4, 'bathy.nc']`` also still works.
 
 The elevation variable is found automatically using a two-step search:
 
@@ -109,12 +96,15 @@ The elevation variable is found automatically using a two-step search:
    ``topo``, ``height``, ``altitude``, ``depth``, ``dem``, ``bathymetry``,
    ``bathy``, ``Band1``, and several capitalisation variants.
 
-Pass ``var_name`` explicitly only when none of the names above match your file,
-or when the file contains multiple variables that would both match and you need
-to disambiguate::
+If none of the names above match your file, or it contains several variables
+that would match, name the variable when reading it in Python, with
+``nc_params={'z_var': 'my_elevation'}`` to
+:meth:`~clawpack.geoclaw.topotools.Topography.read`, or check what is found
+with::
 
-   meta = TopoInspector('bathy.nc', var_name='my_elevation',
-                        crop_bounds=(-100, -60, 15, 35)).inspect_topo()
+   from clawpack.geoclaw.netcdf_utils import TopoInspector
+   with TopoInspector('bathy.nc', var_name='my_elevation') as insp:
+       print(insp.inspect_topo())
 
 Coordinate names (``lon``/``latitude``/``x`` etc.) and dimension ordering are
 always discovered automatically and never need to be specified.
@@ -123,41 +113,39 @@ Domain subsetting (crop)
 ^^^^^^^^^^^^^^^^^^^^^^^^
 
 If your NetCDF file covers a larger area than your simulation domain
-(common with global or regional datasets), pass ``crop_bounds`` to
-``TopoInspector`` and use ``topo_entries()`` to register the file:
+(common with global or regional datasets), give the entry a ``crop_extent``,
+in domain coordinates:
 
 .. code:: python
 
-   from clawpack.geoclaw.netcdf_utils import TopoInspector
-   with TopoInspector('gebco_global.nc',
-                      crop_bounds=(-100, -80, 20, 35)) as insp:
-       rundata.topo_data.topofiles.extend(insp.topo_entries())
+   from clawpack.geoclaw.topotools import TopoFile
 
-Only the subset is read into memory at runtime. The full file is never
-loaded.
+   rundata.topo_data.topofiles.append(
+       TopoFile('gebco_global.nc', 4, crop_extent=[-100., -80., 20., 35.],
+                coarsen=2))
+
+Fortran reads only that part of the file at run time; the full file is never
+loaded.  The other settings (``coarsen``, ``buffer``, ``align`` and the
+shifts) work the same way; see :ref:`setrun_topo_preprocessing`.
+
+A crop that crosses the antimeridian can be written in continuous longitudes,
+e.g. ``[170., 190., -10., 10.]`` for a file in ``[-180, 180]``.  ``make data``
+then writes the file twice to ``topo.data``, once for each side of the seam,
+with the ``lon_wrap_offset`` that puts each side in place.
+
+To see the grid Fortran will load, for example to plot it, call ``read()`` on
+the entry: ``TopoFile('gebco_global.nc', 4, crop_extent=[...]).read()``
+returns the cropped, coarsened :class:`~clawpack.geoclaw.topotools.Topography`.
+To fetch and crop a remote DEM in one call, see
+:func:`~clawpack.geoclaw.topotools.fetch_remote_topo` and :ref:`noaa_thredds`.
 
 .. note::
 
-   ``crop_bounds`` and ``crop_extent`` are two different cropping mechanisms
-   and it is worth knowing which one you want.
-
-   - ``crop_bounds`` (this section) is a *descriptor* crop, expressed in the
-     file's own coordinates.  It is recorded in ``topo.data`` and applied by
-     the Fortran code when it reads the NetCDF file at run time.  The file is
-     registered as-is; nothing is read or rewritten in Python.
-   - ``crop_extent`` (see :ref:`setrun_topo_preprocessing`) is a *preprocessing*
-     crop, expressed in domain coordinates.  It is applied by
-     :meth:`~clawpack.geoclaw.topotools.Topography.read` in Python, together
-     with the other preprocessing attributes ``coarsen``, ``buffer``,
-     ``align`` and the shifts.
-
-   Use ``crop_bounds`` when you simply want Fortran to read a window of a large
-   NetCDF file.  Use ``crop_extent`` when you want a
-   :class:`~clawpack.geoclaw.topotools.Topography` object in Python — to
-   coarsen it, shift it, plot it, or write it back out.  To fetch and crop a
-   remote DEM in one call, see
-   :func:`~clawpack.geoclaw.topotools.fetch_remote_topo` and
-   :ref:`noaa_thredds`.
+   Earlier development versions registered a cropped file with
+   ``TopoInspector(path, crop_bounds=...).topo_entries()``.  That still
+   works, and the ``crop_bounds`` becomes the entry's ``crop_extent``, but a
+   ``TopoFile`` with ``crop_extent`` is simpler and is the form used
+   throughout these docs.
 
 Checking CF compliance
 ^^^^^^^^^^^^^^^^^^^^^^
@@ -223,9 +211,11 @@ As with topography, the deformation contract unit is meters and it is stored
 precision).  ``compression=True`` zlib-compresses the deformation variable
 (and chunks it one time slice at a time, matching how Fortran reads it),
 which shrinks a typical sparse dtopo file several-fold while remaining
-directly readable; an integer level or a dict is also accepted.  A recognized non-meter unit (e.g. ``km``) is converted
-automatically on read, exactly as for topography; a missing or unrecognized
-unit raises.  (ASCII dtopo types remain meters-implied, unchanged.)
+directly readable; an integer level or a dict is also accepted.  A
+recognized non-meter unit (e.g. ``km``) is converted automatically on read,
+exactly as for topography, and an unrecognized unit raises.  A deformation
+variable with no ``units`` is read as meters with a warning.  ASCII dtopo
+files cannot declare units and are read as meters.
 
 **Time axis.**  By default the time coordinate is written as a bare CF
 duration, ``units = "seconds"``, holding simulation-relative times.  If you
@@ -237,12 +227,30 @@ datetime axis, ``units = "seconds since <time_reference>"``::
    dtopo.write('out.nc', dtopo_type=4)
 
 A datetime axis is more interoperable (a plain ``xarray.open_dataset`` or a
-GIS tool decodes it to real timestamps) and round-trips back to the same
-simulation-relative times.  On read, the time axis is interpreted using its
-CF ``units``, so an axis in ``"minutes"``, ``"hours"``, or a
-``"<unit> since <date>"`` datetime is scaled to seconds correctly rather
-than assumed to already be in seconds.  Unlike met forcing, a bare
-``"seconds"`` (relative) dtopo axis is allowed.
+GIS tool decodes it to real timestamps).  The file also records
+``time_reference`` in a ``geoclaw_time_reference`` attribute, so it reads
+back to the same simulation-relative times.  On read, the time axis is
+interpreted using its CF ``units``, so an axis in ``"minutes"``,
+``"hours"``, or a ``"<unit> since <date>"`` datetime is scaled to seconds
+correctly rather than assumed to already be in seconds.  Unlike met forcing,
+a bare ``"seconds"`` (relative) dtopo axis is allowed.  The times must be
+equally spaced.
+
+**When t = 0 is.**  In a run, and in ``DTopography.read``, simulation
+t = 0 is decided as follows:
+
+- if ``time_reference`` is set on the
+  :class:`~clawpack.geoclaw.dtopotools.DTopoFile` in ``setrun.py`` (or passed
+  to ``read``), t = 0 is that date; the axis must then be dated;
+- otherwise a duration axis (``"seconds"``) is used as written;
+- a dated axis written by GeoClaw (with ``geoclaw_time_reference``) keeps its
+  times;
+- any other dated axis starts at its first time.
+
+For example, a third-party file with ``units = "hours since 2011-03-11
+05:46:00"`` and values ``0.0, 0.25, 0.5`` gives times 0, 900 and 1800
+seconds.  Fortran reads the time axis from the file itself and logs the
+start time, end time and time step for each dtopo file to ``fort.geo``.
 
 --------------
 
@@ -470,7 +478,8 @@ The system has a strict Python/Fortran split:
 **Python** handles: file inspection, CF attribute parsing, coordinate
 convention detection, fill value resolution, unit resolution (a recognized
 non-contract unit becomes a multiplicative ``scale_factor``, and a
-non-second time axis a ``time_scale``; missing/unrecognized units raise),
+non-second time axis a ``time_scale``; unrecognized units raise, and a
+missing unit is read as meters for topo and dtopo),
 the magnitude sanity check, ``nc_time_offset`` computation (elapsed seconds
 from ``storm.time_offset`` to the first record), crop bound validation, and
 descriptor writing.
@@ -480,14 +489,18 @@ information from the descriptor, index arithmetic for coordinate
 normalization (no data copies), domain subsetting via
 ``start``/``count`` arguments to ``nf90_get_var``, time-slice reads
 for met forcing, multiplying each variable by its ``scale_factor`` on read,
-and converting raw time values to seconds from ``storm.time_offset`` via
+reading the dtopo time axis (``t = nc_time_offset + nc_time_scale * raw``,
+see :ref:`topodata_format`), and converting raw met time values to seconds
+from ``storm.time_offset`` via
 ``nint((raw[i] − raw[0]) * time_scale) + nint(nc_time_offset)``.
 
-All unit logic lives in Python; Fortran is a dumb multiplier.  Python
+All unit logic lives in Python; Fortran only multiplies.  Python
 resolves every unit against the contract in ``GEOCLAW_NETCDF_UNITS``
 (``units.py``) to a single ``scale_factor`` (defaulting to ``1.0``, so
-contract-unit files are bit-identical) and Fortran applies it without
-checking.
+contract-unit files are bit-identical) and Fortran applies it.  For topo and
+dtopo, ``topo.data``/``dtopo.data`` also record each ``units`` attribute as
+it was at ``make data``; Fortran compares that string with the file and stops
+if it has changed, without interpreting it.
 
 Class hierarchy (``netcdf_utils.py``)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -504,7 +517,8 @@ Class hierarchy (``netcdf_utils.py``)
 
    TopoInspector(NetCDFInspector)
        - detect fill values within crop region (hard error)
-       - resolve units -> scale_factor (convert recognized; reject missing/unknown)
+       - resolve units -> scale_factor (convert recognized; missing -> m with
+         a warning; reject unknown)
        - magnitude sanity check on resolved elevation
        - no multi-file coverage logic (Fortran handles compositing)
 
@@ -518,8 +532,8 @@ Class hierarchy (``netcdf_utils.py``)
        - partial domain coverage is allowed (Fortran fills edges)
 
    DescriptorWriter
-       - topo: writes key=value lines for inline inclusion in topo.data, using a 
-         blank line to terminate the Fortran read loop
+       - topo/dtopo: writes the nc_* lines of topo.data/dtopo.data
+         (value =: key)
        - met: writes &file_info namelist block + repeated &variable_info
          blocks for *.storm file body
 
@@ -530,48 +544,28 @@ Class hierarchy (``netcdf_utils.py``)
 Descriptor format
 ~~~~~~~~~~~~~~~~~
 
-Topo (lines in topo.data after topo_type)
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Topo and dtopo
+^^^^^^^^^^^^^^
 
-::
+The lines for a netCDF file in ``topo.data`` and ``dtopo.data`` are listed
+and explained in :ref:`topodata_format`.  Each is a ``value =: key`` line
+whose key starts with ``nc_``, for example::
 
-   var_name       = z
-   x_name         = longitude
-   y_name         = latitude
-   lon_wrap_offset = 0.0
-   y_increasing   = True
-   dim_order      = lat,lon
-   scale_factor   = 1.0
-   fill_value     = -9999.0
-   fill_action    = abort
-   crop_bounds    = -100.0 -80.0 20.0 35.0
+   'elevation'          =: nc_var_name
+   'lon'                =: nc_x_name
+   'lat'                =: nc_y_name
+   'm'                  =: nc_units
+   1.0                  =: nc_scale_factor
+   None                 =: nc_fill_value
+   'abort'              =: nc_fill_action
 
-``fill_action = abort`` is the only supported value for topography.
-``scale_factor`` is the multiplier Fortran applies to the elevation on read
-(``1.0`` for a meters file; e.g. ``1000.0`` for a ``km`` file).
-``crop_bounds`` is omitted if no crop is specified.
-
-dtopo (lines in dtopo.data after the per-file block)
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-::
-
-   var_name       = dz
-   x_name         = longitude
-   y_name         = latitude
-   time_name      = time
-   lon_wrap_offset = 0.0
-   scale_factor   = 1.0
-   y_increasing   = True
-   dim_order      = time,lat,lon
-   t0             = 0.0
-   dt             = 10.0
-
-``t0`` and ``dt`` give the first time and the uniform time step in simulation
-**seconds**; Python collapses the CF time axis to these (scaling by the file's
-CF ``units``), so Fortran never parses CF time for dtopo.  ``time_name`` is the
-name of the time coordinate in the file.  ``scale_factor`` is the multiplier
-Fortran applies to the deformation on read (``1.0`` for a meters file).
+They hold only names, unit conversions and choices about the run.  Anything
+derived from the file's data (grid spacing, extent, dimension order, the
+direction of the y axis, the dtopo times) is read by Fortran from the file
+itself, so it cannot go stale.  Each value derived from an attribute is
+written next to the attribute string it came from (``nc_units``,
+``nc_time_units``), and Fortran stops if that attribute has changed since
+``make data``.
 
 Met forcing (body of \*.storm after format header)
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -625,20 +619,24 @@ Defined in ``units.py``:
 Python resolves each variable's ``units`` attribute against this contract:
 a matching unit passes through (``scale_factor = 1.0``), a recognized
 non-contract unit yields the multiplicative ``scale_factor`` written to the
-descriptor, and a missing or unrecognized unit raises (met additionally
-falls back to the storm format's documented unit when the attribute is
-absent).  Fortran trusts the descriptor, multiplies by ``scale_factor``, and
-never checks units.  If you add a new ``geoclaw_role``, add its contract unit
+descriptor, and an unrecognized unit raises.  A missing unit is read as
+meters, with a warning, for topography and deformation; for met it falls
+back to the storm format's documented unit when there is one and raises
+otherwise.  Fortran multiplies by ``scale_factor`` and never interprets a
+unit; for topo and dtopo it only checks that the ``units`` string is
+unchanged since ``make data``.  If you add a new ``geoclaw_role``, add its contract unit
 here first.
 
 Fortran coordinate normalization
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Fortran applies coordinate normalization via index arithmetic only -- no
-arrays are duplicated. The descriptor provides the longitude-wrap field
-(``lon_wrap`` for met, ``lon_wrap_offset`` for topo) and the latitude order
-(``y_increasing``); the reader uses these to compute correct indices when
-calling ``nf90_get_var``. For crop bounds, ``start`` and ``count`` are
+arrays are duplicated. The longitude wrap comes from the descriptor
+(``lon_wrap`` for met, ``lon_wrap_offset`` for topo and dtopo).  The
+direction of the y axis comes from the met descriptor's ``y_increasing``;
+for topo and dtopo, Fortran reads it, and the order of the dimensions, from
+the file.  The reader uses these to compute correct indices when calling
+``nf90_get_var``. For crop bounds, ``start`` and ``count`` are
 computed from the coordinate arrays at runtime.
 
 All ``nf90_*`` calls go through a checked interface in

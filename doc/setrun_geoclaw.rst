@@ -157,139 +157,158 @@ bathymetry) data files in GeoClaw.
 
 .. attribute:: rundata.topo_data.topofiles : list
 
-   A list of topography file entries.  The preferred form uses
-   :class:`~clawpack.geoclaw.topotools.Topography` objects::
+   The topography grids of the run.  Each entry is a
+   :class:`~clawpack.geoclaw.topotools.TopoFile`: a file plus the settings
+   that turn it into the grid GeoClaw loads::
 
-      from clawpack.geoclaw.topotools import Topography
+      from clawpack.geoclaw.topotools import TopoFile
 
-      t = Topography()
-      t.path = 'etopo1.tt2'
-      t.topo_type = 2
-      rundata.topo_data.topofiles.append(t)
+      rundata.topo_data.topofiles.append(TopoFile('etopo1.tt2', 2))
+      rundata.topo_data.topofiles.append(
+          TopoFile('gebco_2023.nc', 4, crop_extent=[-100., -60., 10., 50.],
+                   coarsen=2))
 
-   .. deprecated::
-      The ``[topotype, fname]`` list format is deprecated.  It still works
-      but emits a ``DeprecationWarning``.  Use ``Topography`` objects as
-      shown above.
+   The list form ``[topo_type, path]`` is still accepted and is the same as
+   ``TopoFile(path, topo_type)``.  The same file may be listed more than
+   once, for example with different crops and coarsening.  A
+   :class:`~clawpack.geoclaw.topotools.Topography` in this list raises
+   ``TypeError``: it holds data, not the settings used to load it.
 
    **Note:** Starting in v5.8.0 implicitly specifying a flag region for
    AMR is no longer supported in the specification of a topo file.
    For more about controlling AMR in various regions, see :ref:`flagregions`.
 
    See :ref:`topo` for information about the topo file formats
-   (``topo_type`` values 2, 3, 4).
+   (``topo_type`` values 2, 3, 4, 5).
 
    See :ref:`topo_order` for how priority is determined when topo files
    overlap, and :ref:`topodata_format` for the ``topo.data`` file format.
 
 .. _setrun_topo_preprocessing:
 
-Topography preprocessing attributes
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Topography file settings
+~~~~~~~~~~~~~~~~~~~~~~~~
 
-Each :class:`~clawpack.geoclaw.topotools.Topography` entry in ``topofiles``
-supports eight preprocessing attributes that are applied automatically when
-the file is loaded by :meth:`~clawpack.geoclaw.topotools.Topography.read`.
-Set them on the object before appending to ``topofiles``:
+A :class:`~clawpack.geoclaw.topotools.TopoFile` takes the path, the
+``topo_type`` and these settings, as keywords or set as attributes
+afterwards (the two give equal entries).  Each value is checked when it is
+set, and a misspelled name (``crop_exent``) raises ``AttributeError`` instead
+of being ignored.  ``make data`` writes them to ``topo.data``, and Fortran
+applies them when it loads the file; ``TopoFile.read()`` applies the same
+settings in Python and returns the
+:class:`~clawpack.geoclaw.topotools.Topography` that Fortran will load.
 
 .. list-table::
    :header-rows: 1
    :widths: 16 16 10 48
 
-   * - Attribute
+   * - Setting
      - Type
      - Default
      - Description
    * - ``crop_extent``
      - list or None
      - ``None``
-     - ``[x1, x2, y1, y2]`` crop region.
+     - ``[x1, x2, y1, y2]`` region to keep, in domain coordinates (after
+       ``x_shift``/``y_shift``), with ``x1 < x2`` and ``y1 < y2``.  ``None``
+       keeps the whole file.
    * - ``coarsen``
      - int
      - ``1``
-     - Subsampling factor (1 = no coarsening).
+     - Keep every ``coarsen``-th point (1 = no coarsening).
    * - ``buffer``
      - int
      - ``0``
-     - Grid-point margin outside crop region.
+     - Grid points kept outside ``crop_extent`` on each side.
    * - ``align``
-     - tuple or None
+     - ``[x, y]`` or None
      - ``None``
-     - ``(x, y)`` lattice to pin the coarsened grid to.  ``None`` starts
-       the coarsened grid at ``crop_extent``.
+     - A point the coarsened grid passes through.  ``None`` starts the
+       coarsened grid at ``crop_extent``.
    * - ``x_shift``
      - float
      - ``0.0``
-     - Constant added to all x coordinates.
+     - Added to the file's x coordinates: ``x_domain = x_file + x_shift``.
    * - ``y_shift``
      - float
      - ``0.0``
-     - Constant added to all y coordinates.
+     - Added to the file's y coordinates.
    * - ``z_shift``
      - float
      - ``0.0``
-     - Constant added to non-missing Z values.
+     - Added to every value that is not missing, after ``negate_z``.
    * - ``negate_z``
      - bool
      - ``False``
-     - If ``True``, flip the sign of all Z values.
+     - If ``True``, flip the sign of every value.
+
+``datum`` (e.g. ``'NAVD88'``) may also be given.  It is informational: it is
+not applied, but ``make data`` warns when the listed files declare different
+datums.
 
 .. note::
 
    **Non-obvious behaviors:**
 
-   - ``crop_extent`` is a preprocessing input. It is distinct from
-     ``Topography.extent``, which is a read-only property returning the
-     spatial bounds of the already-loaded data.  It is also distinct from the
-     NetCDF descriptor's ``crop_bounds``, which is applied by Fortran at run
-     time rather than by Python at read time; see :ref:`netcdf_input`.
+   - ``crop_extent`` is the region you ask for.  It is distinct from
+     ``Topography.extent``, the bounds of the data actually loaded.
 
-   - ``buffer`` is in grid points, not degrees.  Float values are truncated
-     via ``int()``, so ``buffer=0.5`` is equivalent to ``buffer=0``.
+   - ``buffer`` is in grid points, not degrees, and must be a whole number.
+     With ``coarsen > 1`` it counts coarsened points.
 
    - ``negate_z`` is independent of the ``topo_type < 0`` sign convention.
      If both ``topo_type < 0`` **and** ``negate_z=True`` are active, two
-     sign flips are applied and the result is the original Z (net identity).
+     sign flips are applied and the result is the original Z.
 
    - ``coarsen`` subsamples: it keeps every nth point, and does not average
      over the coarsened cell.
 
-   - ``coarsen`` and ``align`` behave identically for ASCII and NetCDF files,
+   - ``coarsen`` and ``align`` behave identically for ASCII and netCDF files,
      so the same settings applied to the same data in either format give the
-     same grid.  The older NetCDF-only ``stride`` argument to ``read()`` is
+     same grid.  The older netCDF-only ``stride`` argument to ``read()`` is
      deprecated in favor of ``coarsen``; see :ref:`topotools_deprecated_args`.
 
-Example using several attributes::
+   - A netCDF ``crop_extent`` that crosses the antimeridian may be written in
+     continuous longitudes, e.g. ``[170., 190., -10., 10.]``; it is split
+     into two grids at the seam automatically.  A descending pair such as
+     ``[170., -170., ...]`` raises.
 
-   t = Topography()
-   t.path = 'gebco_2023.nc'
-   t.topo_type = 4
-   t.crop_extent = [-100., -60., 10., 50.]
-   t.coarsen = 2
-   t.z_shift = 10.0
-   rundata.topo_data.topofiles.append(t)
+Example using several settings::
 
-.. attribute:: rundata.dtopo_data.dtopofiles : list of lists
+   from clawpack.geoclaw.topotools import TopoFile
 
-   Information about topography displacement files, giving perturbations to
-   topography generated by an earthquake, for example.
+   rundata.topo_data.topofiles.append(
+       TopoFile('gebco_2023.nc', 4, crop_extent=[-100., -60., 10., 50.],
+                coarsen=2, z_shift=10.0))
 
-   *dtopofiles* should be a list of the form *[]* or *[file1info]*
-   where each element (currently at most 1 is allowed!)
-   is itself a list of the form 
+.. _setrun_dtopo:
 
-     [dtopotype, fname]
+.. attribute:: rundata.dtopo_data.dtopofiles : list
 
-   with values
+   Topography displacement files, giving changes to the topography
+   generated by an earthquake, for example.  Each entry is a
+   :class:`~clawpack.geoclaw.dtopotools.DTopoFile`::
 
-     *dtopotype* : integer
+      from clawpack.geoclaw.dtopotools import DTopoFile
 
-       1 or 3 depending on the format of the file (see :ref:`topo_dtopo`).
+      rundata.dtopo_data.dtopofiles.append(DTopoFile('dtopo.dtt3', 3))
 
-     *fname* : string
+   The list form ``[dtopo_type, path]`` is still accepted and is the same as
+   ``DTopoFile(path, dtopo_type)``.  ``dtopo_type`` is 1, 3 or 4 (netCDF);
+   see :ref:`dtopo_formats`.  More than one file may be listed.
 
-       the name of the dtopo file.  See :ref:`topo_dtopo` for information about
-       the format of data in this file.
+   ``DTopoFile`` takes the same settings as ``TopoFile``, but Fortran applies
+   only ``x_shift``, ``y_shift``, ``z_shift`` and ``negate_z`` for dtopo so
+   far; ``make data`` refuses an entry that sets ``crop_extent``,
+   ``coarsen``, ``buffer`` or ``align``.
+
+   For a netCDF file it also takes ``time_reference``, the date of
+   simulation t = 0, e.g. ``'2011-03-11T05:46:24'`` for the origin time of an
+   earthquake.  It applies only to a time axis of the form
+   ``"<unit> since <date>"``.  Left unset, the file decides: a file written by
+   :meth:`DTopography.write() <clawpack.geoclaw.dtopotools.DTopography.write>`
+   keeps its times, and any other dated axis starts at its first time.  See
+   :ref:`topodata_format`.
 
     **Note:** Starting in v5.8.0 implicitly specifying a flag region for
     AMR is no longer supported in the specification of a dtopo file.

@@ -13,53 +13,59 @@ topotools module for working with topography data
    - :ref:`netcdf_input`
 
 
-Preprocessing attributes
-~~~~~~~~~~~~~~~~~~~~~~~~~
+Reading with crop, coarsen and shift settings
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-:class:`~clawpack.geoclaw.topotools.Topography` objects support eight
-preprocessing attributes that are applied automatically by
-:meth:`~clawpack.geoclaw.topotools.Topography.read` in this order:
+:meth:`~clawpack.geoclaw.topotools.Topography.read` takes the same eight
+settings as an entry in ``setrun.py`` (see :ref:`setrun_topo_preprocessing`),
+as keywords that act on that read only:
 
-1. ``negate_z`` — flip sign of Z (independent of ``topo_type < 0``).
-2. ``z_shift`` — add a constant to all non-missing Z values.
-3. ``x_shift``, ``y_shift`` — add a constant to all x / y coordinates.
-4. ``crop_extent``, ``buffer``, ``align``, ``coarsen`` — crop and subsample
-   via :meth:`~clawpack.geoclaw.topotools.Topography.crop`.  For
-   ``topo_type=4`` the same window is instead applied while reading the NetCDF
-   hyperslab, so only the requested subset is ever loaded and ``crop()`` is not
-   called afterwards; both paths compute the window identically, so the
-   resulting ``x``, ``y`` and ``Z`` are the same either way.
+- ``negate_z`` -- flip the sign of Z (independent of ``topo_type < 0``).
+- ``z_shift`` -- add a constant to every value that is not missing, after
+  ``negate_z``.
+- ``x_shift``, ``y_shift`` -- add a constant to the x / y coordinates, so
+  the result is in domain coordinates.
+- ``crop_extent``, ``buffer``, ``align``, ``coarsen`` -- crop and subsample,
+  in domain coordinates, as
+  :meth:`~clawpack.geoclaw.topotools.Topography.crop` does.  For
+  ``topo_type=4`` only the requested part of the netCDF file is read; the
+  window is computed the same way, so the resulting ``x``, ``y`` and ``Z``
+  are the same either way.
 
-Set them before calling ``read()``::
+::
 
    from clawpack.geoclaw.topotools import Topography
 
    topo = Topography()
-   topo.crop_extent = [-100., -60., 10., 50.]
-   topo.coarsen = 2
-   topo.z_shift = 10.0
-   topo.read('bathymetry.nc', topo_type=4)
-
-``crop_extent``, ``coarsen``, ``buffer`` and ``align`` may equivalently be
-passed straight to ``read()``, which is often more convenient for a one-off
-read::
-
-   topo = Topography()
    topo.read('bathymetry.nc', topo_type=4,
-             crop_extent=[-100., -60., 10., 50.], coarsen=2)
+             crop_extent=[-100., -60., 10., 50.], coarsen=2, z_shift=10.0)
+
+A ``Topography`` holds the data that was read, not these settings: setting
+``topo.crop_extent`` raises ``AttributeError``.  For a file listed in
+``setrun.py``, the settings live on a
+:class:`~clawpack.geoclaw.topotools.TopoFile`, and ``TopoFile.read()``
+returns the ``Topography`` that Fortran will load, which is useful for
+checking a crop or plotting it::
+
+   from clawpack.geoclaw.topotools import TopoFile
+
+   entry = TopoFile('bathymetry.nc', 4, crop_extent=[-100., -60., 10., 50.],
+                    coarsen=2)
+   rundata.topo_data.topofiles.append(entry)
+   topo = entry.read()        # the grid GeoClaw will use
 
 ``align`` deserves particular note.  The default ``align=None`` starts the
 coarsened grid at the requested ``crop_extent``.  Supplying ``align=[x, y]``
 instead pins the coarsened grid to that lattice, regardless of where the
-file's own first cell falls — useful for DEM tiles that extend a few cells
-past their nominal edge, where the coarsened grid should follow (say) the
-quarter-degree lattice rather than an unknown offset::
+file's own first cell falls.  This is useful for DEM tiles that extend a few
+cells past their nominal edge, where the coarsened grid should follow, say,
+the quarter-degree lattice rather than an unknown offset::
 
    topo.read('tile.nc', topo_type=4, crop_extent=[-124.2, -124.0, 47.1, 47.3],
              coarsen=3, align=[-124.25, 47.0])
 
-See :ref:`setrun_topo_preprocessing` for a full attribute table with types
-and defaults, and non-obvious behavior notes.
+See :ref:`setrun_topo_preprocessing` for a table of the settings with types
+and defaults, and notes on non-obvious behavior.
 
 
 .. _topotools_deprecated_args:

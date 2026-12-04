@@ -144,12 +144,21 @@ CF-compliant NetCDF ``dtopotype=4`` (see :ref:`netcdf_input`):
 
     A CF-compliant NetCDF format.  ``dtopotools.DTopography`` reads and writes
     this type (``dtopo_type=4``) and GeoClaw reads it directly at runtime.
-    The deformation is in meters; the time axis may be a bare CF duration
-    (``units = "seconds"``, simulation-relative -- the default on write) or a
-    CF datetime axis (``units = "seconds since <date>"``, written when
-    ``DTopography.time_reference`` is set to an epoch such as the earthquake
-    origin time), and is interpreted on read by its CF ``units``.  See
-    :ref:`netcdf_input` for details, including the ``dz_dtype`` write option.
+    The deformation's ``units`` attribute is converted to meters; with no
+    ``units`` it is read as meters, with a warning.  The time axis may be a
+    CF duration (``units = "seconds"``, the default on write) or a dated
+    axis (``units = "seconds since <date>"``, written when
+    ``DTopography.time_reference`` is set, e.g. to the origin time of the
+    earthquake).  The times must be equally spaced.
+
+    Simulation t = 0 is decided as follows.  A duration axis is used as
+    written.  A dated axis written by ``DTopography.write`` keeps its times,
+    and any other dated axis starts at its first time.  To choose the date of
+    t = 0 yourself, set ``time_reference`` on the ``DTopoFile`` in
+    ``setrun.py`` (see :ref:`dtopofiles <setrun_dtopo>`).  Fortran reads the times from
+    the file and logs the start time, end time and time step to ``fort.geo``.
+    See :ref:`netcdf_input` for details, including the ``dz_dtype`` write
+    option, and :ref:`topodata_format` for what ``dtopo.data`` records.
 
 Here is an example header for a dtopofile::
 

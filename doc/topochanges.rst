@@ -50,8 +50,14 @@ This has several advantages:
   you no longer need two versions of the large file with only one
   change in the header.
 
-See :ref:`setrun_topo_preprocessing` for a full attribute table with types
-and defaults, and non-obvious behavior notes.
+In ``setrun.py`` each topo grid is a
+:class:`~clawpack.geoclaw.topotools.TopoFile`, for example
+``TopoFile('gebco.nc', 4, crop_extent=[-100., -60., 10., 50.], coarsen=2)``,
+and dtopo files are listed the same way with
+:class:`~clawpack.geoclaw.dtopotools.DTopoFile`.  See
+:ref:`setrun_topo_preprocessing` for a full table of the settings with types
+and defaults, and non-obvious behavior notes, and :ref:`topodata_format` for
+how they are recorded in ``topo.data`` and ``dtopo.data``.
 
 NetCDF file handling
 --------------------
@@ -90,13 +96,19 @@ Copied from :ref:`changes_to_master`
 ====================================
 
 
-- **Topography preprocessing attributes.**
-  :class:`~clawpack.geoclaw.topotools.Topography` now supports eight
-  preprocessing attributes (``crop_extent``, ``coarsen``, ``buffer``,
-  ``align``, ``x_shift``, ``y_shift``, ``z_shift``, ``negate_z``) that are applied
-  automatically when :meth:`~clawpack.geoclaw.topotools.Topography.read`
-  loads a file.  See :ref:`setrun_topo_preprocessing` for the full table
-  and :ref:`topotools` for usage examples and operation order.
+- **Crop, coarsen and shift settings per file:** ``TopoFile`` **and**
+  ``DTopoFile``.  Each entry in ``topofiles`` is a
+  :class:`~clawpack.geoclaw.topotools.TopoFile` carrying eight settings
+  (``crop_extent``, ``coarsen``, ``buffer``, ``align``, ``x_shift``,
+  ``y_shift``, ``z_shift``, ``negate_z``) that Fortran applies when it loads
+  the file, so one large DEM can be cropped and coarsened as needed, or listed
+  several times.  Values are checked when set, and a misspelled setting
+  raises.  ``TopoFile.read()`` returns the grid Fortran will load.
+  :class:`~clawpack.geoclaw.dtopotools.DTopoFile` does the same for
+  ``dtopofiles`` (Fortran applies the shifts and ``negate_z`` for dtopo so
+  far).  :meth:`~clawpack.geoclaw.topotools.Topography.read` takes the same
+  settings as keywords.  See :ref:`setrun_topo_preprocessing` and
+  :ref:`topotools`.
 
 - **CF-aware NetCDF reading.**
   NetCDF topography files (``topo_type=4``) are now read via
@@ -186,17 +198,20 @@ Copied from :ref:`changes_to_master`
 
 - **topo_type=1 deprecated.**
   Reading and writing ``topo_type=1`` (``x y z`` one-point-per-line ASCII)
-  now emit a ``DeprecationWarning``.  Setting any preprocessing attribute
-  before reading a type-1 file raises ``NotImplementedError``.  To convert::
+  now emit a ``DeprecationWarning``.  Passing any crop or shift setting
+  when reading a type-1 file raises ``NotImplementedError``.  To convert::
 
       topo = Topography()
       topo.read('old.tt1', topo_type=1)   # gives DeprecationWarning
       topo.write('new.tt2', topo_type=2)
 
-- **New** ``topo.data`` **format.**
-  Each per-file block in ``topo.data`` now contains 10 lines (up from 2),
-  recording all preprocessing attributes.  See :ref:`topodata_format` for
-  the complete format specification.
+- **New** ``topo.data`` **and** ``dtopo.data`` **format.**
+  Every line is ``value =: key``, and Fortran checks each key, so a file
+  from a different GeoClaw version stops the run instead of being misread.
+  Each file block records its settings (11 lines); a netCDF file adds
+  ``nc_`` lines naming its variables and recording its units.  Unset values
+  are written as ``None``.  This also fixes ``align = [0, 0]``, which was
+  ignored by Fortran before.  See :ref:`topodata_format`.
 
 - **dtopo NetCDF (**\ ``dtopo_type=4``\ **).**
   :class:`~clawpack.geoclaw.dtopotools.DTopography` reads and writes
@@ -205,8 +220,18 @@ Copied from :ref:`changes_to_master`
   plain ``xarray.open_dataset`` decodes to ``datetime64``; without it a bare
   ``units = "seconds"`` (simulation-relative) axis is written.  The reader
   scales the time axis by its CF ``units``, fixing an earlier bug where a
-  ``"hours"``/``"minutes"`` axis was misread as seconds.  See
-  :ref:`netcdf_input` and :ref:`dtopo_formats`.
+  ``"hours"``/``"minutes"`` axis was misread as seconds.  Fortran reads the
+  time axis from the file and logs each file's start time, end time and time
+  step to ``fort.geo``.  Simulation t = 0 is set by ``DTopoFile.time_reference``
+  if given; otherwise a duration axis is used as written, a GeoClaw-written
+  dated axis keeps its times, and any other dated axis starts at its first
+  time.  See :ref:`netcdf_input` and :ref:`dtopo_formats`.
+
+- **Met forcing settings are checked like topo and dtopo.**
+  ``GriddedMetForcing`` (``storm.gridded``) checks ``crop_extent`` and the
+  shifts when they are set and refuses a name that is not one of its
+  settings.  On ``Storm``, a name that looks like a typo of a setting
+  (``storm.crop_exent``) raises instead of being silently ignored.
 
 - **NetCDF write dtype control.**
   ``Topography.write(topo_type=4, z_dtype=...)`` and
