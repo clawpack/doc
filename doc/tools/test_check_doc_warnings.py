@@ -97,6 +97,43 @@ def test_message_paths_outside_claw_are_left_alone():
     assert '/etc/nonexistent.png' in sig
 
 
+def test_report_keeps_the_line_numbers_the_signature_drops():
+    """The baseline ignores line numbers, but the report must not.
+
+    CI once reported only ``doc/doc/topotools_module.rst: ERROR: Unexpected
+    indentation`` for a missing blank line before a bullet list, and finding it
+    meant rebuilding locally.
+    """
+    found = cdw.parse_warnings([
+        f'{FAKE_CLAW}/doc/doc/topotools_module.rst:122: ERROR: '
+        'Unexpected indentation. [docutils]\n',
+        f'{FAKE_CLAW}/doc/doc/topotools_module.rst:9: ERROR: '
+        'Unexpected indentation. [docutils]\n',
+    ])
+    assert found == {
+        'doc/doc/topotools_module.rst: ERROR: Unexpected indentation. [docutils]':
+            ['doc/doc/topotools_module.rst:9',
+             'doc/doc/topotools_module.rst:122'],
+    }
+
+
+def test_report_locates_docstring_warnings_in_their_file():
+    found = cdw.parse_warnings([
+        f'{FAKE_CLAW}/geoclaw/src/python/geoclaw/topotools.py:docstring of '
+        'clawpack.geoclaw.topotools.fetch_remote_topo:39: ERROR: '
+        'Unexpected indentation. [docutils]',
+    ])
+    assert list(found.values()) == [[
+        'geoclaw/src/python/geoclaw/topotools.py:docstring of '
+        'clawpack.geoclaw.topotools.fetch_remote_topo:39'
+    ]]
+
+
+def test_locationless_warnings_have_nothing_to_report():
+    found = cdw.parse_warnings(['WARNING: doing serial read'])
+    assert found == {'WARNING: doing serial read': []}
+
+
 def test_locationless_warnings_keep_their_shape():
     assert signature(
         "WARNING: A mocked object is detected: 'clawpack.petclaw.state.State' "
