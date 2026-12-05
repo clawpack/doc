@@ -44,6 +44,58 @@ Changes that are not backward compatible
     to help avoid problems that might arise from using old `.data` files.
     See :ref:`topodata_format`.
 
+    .. Pending clawpack/geoclaw#787 (value =: key format); drop or
+       reword this item if that PR does not make the release.
+
+  - `crop_bounds` is no longer written to `topo.data`; there is now one
+    crop frame for every topo type.
+
+  - `geoclaw.topotools.read_netcdf` and the internals of `etopotools`
+    are deprecated in favor of the new `fetch_remote_topo`.  The old
+    functions remain as shims that issue a `DeprecationWarning`.
+
+- **GeoClaw meteorological forcing renames.**
+  The storm surge code has been generalized to meteorological forcing
+  (see :ref:`met_forcing` and :ref:`met_forcing_migration`):
+
+  - The Fortran modules were renamed: `storm_module` is now
+    `met_forcing_module`, `model_storm_module` is now
+    `parametric_met_forcing_module`, and `data_storm_module` is now
+    `gridded_met_forcing_module` (the source files were renamed to match).
+    Any custom `Makefile` or Fortran code that refers to the old names
+    must be updated.  The GeoClaw Riemann solvers in `riemann` were
+    renamed in lockstep, so the two must be updated together.
+
+  - The Python package `clawpack.geoclaw.surge` is now
+    `clawpack.geoclaw.met`.  Importing `surge` still works but issues a
+    `DeprecationWarning`.  `MetData` is an alias for `SurgeData`, and
+    `rundata.met_data` is an alias for `rundata.surge_data`.  The
+    `surge.data` file name is unchanged.
+
+- **VisClaw html movies.**
+  The old 4.x style html movie has been removed.  Setting
+  `plotdata.html_movie = True` in `setplot.py` now uses JSAnimation,
+  which was already the default.
+
+- **Riemann solvers stop on unsupported use.**
+  `rpt2_dummy.f90` (the transverse solver used by `kpp_2D`,
+  `shallow_hlle_2D`, `euler_hlle_2D` and `euler_hlle_with_walls_2D`) and
+  `rpn2_psystem.f90` (for an unknown stress relation) used to continue
+  with unset output.  They now print an error and stop.
+
+- **Python version and dependencies.**
+  Clawpack now requires Python 3.10 or later and declares its runtime
+  dependencies.  Optional dependencies can be installed as extras,
+  e.g. ``pip install clawpack[netcdf,met]``.  Available extras include
+  `met`, `netcdf`, `hdf5`, `xarray`, `geotiff`, `vtk`, `dtopo`,
+  `petclaw`, `interactive` and `test`.
+
+- **Compiler flags.**
+  The way default `FFLAGS` and `LFLAGS` are set in `clawutil` was
+  reworked so that required flags are always added and values set in
+  the environment take precedence.  If you set these flags yourself,
+  check that your builds still use the flags you expect.
+
 
 
 General changes
@@ -77,13 +129,35 @@ General changes
   If you have `pytest`
   installed, then typing `pytest` at the command line in any directory will
   run all the tests found in that directory and any subdirectories.
+  The tests use a new `ClawpackTestRunner` in `clawutil`, which can also
+  regenerate the regression data.  New examples should include a
+  `test_XXX.py`.  See :ref:`testing` for how to run and write tests, and
+  :ref:`testing_refactor` for the motivation and status of this change.
+
+- **Continuous integration.**
+  Tests run on GitHub Actions for every pull request on Linux (now with
+  gcc 15).  The macOS tests moved to a nightly run.  Dependabot keeps the
+  GitHub Actions versions up to date in each repository, and the top-level
+  `clawpack` repository checks that an install can import everything it
+  ships.
+
+- **Versioned documentation.**
+  The documentation is now built and published for each released version,
+  and each version's documentation records the Clawpack source it shipped
+  with.
+
+- **Code of Conduct.**  The URL for reporting Code of Conduct concerns
+  has changed in all repositories.
 
 
 
 Changes to classic
 ------------------
 
-- Tests added to examples.
+- Tests added to examples, using the new pytest test runner.
+- `aux` arrays are now passed to `rpn3` using ``aux2(:,...)`` so that
+  compilers that check array arguments more strictly accept the call when
+  `num_aux = 0`.
 - Other minor changes.
 
 See `classic diffs
@@ -92,8 +166,18 @@ See `classic diffs
 Changes to clawutil
 -------------------
 
-- New test code to support `pytest` in other repositories.
-- Some changes in data modules to support GeoClaw topography changes.
+- New `ClawpackTestRunner` to support `pytest` in other repositories,
+  including exact file comparisons, gauge id overrides, `make` variables,
+  and creating regression data directories.  See :ref:`testing`.
+- Reworked handling of default `FFLAGS` and `LFLAGS`; see above.
+- Compiler and linker flags for NetCDF support.
+- Some changes in data modules to support GeoClaw topography changes,
+  including passing `num_dim` to `TopographyData` and `DTopoData`.
+- `rundata.met_data` added as an alias for `rundata.surge_data`.
+- `data_write` writes numpy arrays and other sequences element-wise.
+- The multiprocessing run helpers are now installed, and
+  `clawmultip_tools` imports `plotclaw` only when needed.
+- Fixed `get_remote_file`.
 - Other minor changes and bug fixes.
 
 
@@ -104,6 +188,8 @@ Changes to visclaw
 ------------------
 
 - Updates to some Matlab plotting tools by `@donnaaboise`.
+- Removed the old 4.x style html movie; see above.
+- Spatial patch filtering is limited to plots with 2d items.
 - Other minor changes and bug fixes.
 
 See `visclaw diffs
@@ -112,13 +198,14 @@ See `visclaw diffs
 Changes to riemann
 ------------------
 
-- Rename storm_module to met_forcing_module in GeoClaw Riemann solvers
-- Other minor changes and bug fixes.
+- Rename storm_module to met_forcing_module in GeoClaw Riemann solvers;
+  see above.
 - Bug fixes in Euler HLLE solvers.  Results computed with these solvers will change.
   See https://github.com/clawpack/riemann/issues/197 and
   https://github.com/clawpack/riemann/pull/199
-- Bug fixes in transverse shallow water solvers `rpt2_shallow_bathymetry_fwave.f90`,
-  `rpt2_sw_aug.f90`, and `rpt2_shallow_bathymetry_fwave.f90`.
+- Bug fixes in transverse shallow water solvers `rpt2_shallow_bathymetry_fwave.f90`
+  and `rpt2_sw_aug.f90`, and in the tracer fluctuation of
+  `rp1_shallow_roe_tracer.f90`.
   Results computed with these solvers will change.  This does not affect any Geoclaw solvers.
   See https://github.com/clawpack/riemann/pull/208
 - New tests (`riemann/tests`) call the compiled solvers directly and check
@@ -126,7 +213,13 @@ Changes to riemann
   conservation, waves summing to the jump, rotation invariance,
   lake at rest, HLLE wave speeds), and are run by a new GitHub Actions
   workflow.
-  See https://github.com/clawpack/riemann/pull/198
+  See https://github.com/clawpack/riemann/pull/194 and
+  https://github.com/clawpack/riemann/pull/198
+- Solvers now stop when used in a way they do not support; see above.
+- `static.py`, the `*_constants.py` modules and the solver headers now
+  agree, and `write_constants.py` was fixed.  A constants file was added
+  for mapped-grid 3D Euler.
+- Removed the stale `riemann/setup.py`.
 - Other minor changes and bug fixes.
 
 See `riemann diffs
@@ -135,6 +228,9 @@ See `riemann diffs
 Changes to amrclaw
 ------------------
 
+- Fixed an incorrect comparison when the domain is periodic in `x` but
+  not in `y`.  Results for such problems may change.
+- Tests added to examples, using the new pytest test runner.
 - Other minor changes and bug fixes.
 
 
@@ -157,6 +253,9 @@ Changes to geoclaw
   preconditioned GMRES method performs comparably to PETSc on several
   test problems.  See the release notes or the :ref:`bouss2d`
   documentation for more information.
+
+  .. Pending clawpack/geoclaw#774 (non-PETSc Boussinesq, still WIP);
+     drop or reword this item if that PR does not make the release.
 
 - **Overview of changes related to handling topo and dtopo**
   Numerous changes have been made to how topo and dtopo files and objects are
@@ -244,6 +343,65 @@ Changes to geoclaw
   even when its name uses a non-standard extension (e.g. ``.dtt3``) that
   xarray's extension-based engine guessing would not recognize.
 
+- **Fetching remote topography.**
+  The new `topotools.fetch_remote_topo` handles downloading topography
+  files and replaces the internals of `read_netcdf` and `etopotools`.
+  NetCDF topography (``topo_type=4``) is now read lazily, loading only
+  the part of the file that is needed.
+  `DTopography.read_header()` was added.
+
+- **GeoTIFF topography.**
+  The ``topo_type=5`` (GeoTIFF) reader, which had not worked with GDAL
+  releases since 3.2, was fixed.  It now supports both the `rasterio` and
+  `osgeo` backends and uses pixel-center coordinates.
+  Results computed with GeoTIFF topography may change.
+
+- **Units.**
+  A units policy now applies to topo and dtopo input, including ASCII
+  files, with one mechanism to override the units.
+
+- **Meteorological forcing.**
+  Storm surge forcing has been reorganized as meteorological forcing
+  with a new Python object model, in which the forcing is selected by a
+  family (parametric or gridded) and a subtype.  See :ref:`met_forcing`.
+  Other additions:
+
+  - Better support for OWI format files.
+  - Parsing of multi-storm HURDAT2 files and bulk iteration over IBTrACS
+    and ATCF storms.
+  - Reconstruction of storm data that is missing from the HURDAT2 and
+    IBTrACS databases.
+  - Missing data is now marked consistently with NaN.
+
+  Bug fixes that may change results:
+
+  - The Willoughby wind model.
+  - An off-by-one error in the grid coordinates of OWI/ASCII gridded
+    forcing.
+  - The storm refinement thresholds are read from `surge.data` again.
+
+- **Gauges.**  `fetch_noaa_tide_data` falls back to hourly data for
+  stations (often before 1996) that have no 6-minute data, and has better
+  error handling.
+
+- **1D GeoClaw.**  `topo.data` and `dtopo.data` are written in a form the
+  1D code can read, and some character length issues in the 1D
+  `topo_module.f90` were fixed.
+
+- **Other bug fixes.**
+
+  - `dt` was passed uninitialized to `b4step2`.
+  - `topo0save` interacted incorrectly with topo ordering when dtopo was
+    used.
+  - OpenMP builds of the multilayer code did not link correctly.
+  - dtopo file names may now be up to 512 characters long.
+  - `fgmax_tools` failed for 1d point styles, and `topotools.plot`
+    called `pcolorcells` incorrectly.
+
+- **Development documents.**  The new `dev/` directory in the GeoClaw
+  repository holds design documents and roadmaps, such as the one for
+  topo and dtopo input.
+
 - **Many other minor changes and bug fixes.**  
 
 See `geoclaw diffs <https://github.com/clawpack/geoclaw/compare/v5.14.0...master>`_
@@ -251,7 +409,29 @@ See `geoclaw diffs <https://github.com/clawpack/geoclaw/compare/v5.14.0...master
 Changes to PyClaw
 ------------------
 
+- **Polynomial reconstructions in SharpClaw.**
+  `solver.lim_type` can now be 4 (`'poly'`), 5 (`'poly_dissipative'`)
+  or 6 (`'poly_cell_centered'`), with an even `solver.poly_order` of
+  4, 6, 8 or 10 (default 4).  With `'poly'` the reconstruction adds no
+  numerical dissipation, which is useful for problems such as
+  electromagnetic waves.
+- **Bug fixes that may change results.**
+
+  - `dq` is now initialized to zero in the SharpClaw `flux2` and `flux3`.
+  - Fixed an off-by-one error in the ghost cells filled by
+    `moving_wall_bc` in the `stegoton_1d` example.
+  - The `quadrants` reference data was regenerated for the corrected
+    HLLE solver in `riemann`.
+
+- A warning is raised if `mapc2p` is set but the capacity array is not.
+- Fixed the signature of `Domain.__init__`.
+- Removed the remaining uses of `six` from PetClaw.
+- More tests now run under `pytest`, including the ForestClaw and I/O
+  tests.
 - Better command line interface for gauge comparisons.
+
+  .. Pending clawpack/pyclaw#773; drop this item if that PR does not
+     make the release.
 
 See `pyclaw diffs <https://github.com/clawpack/pyclaw/compare/v5.14.0...master>`_
 
@@ -261,6 +441,9 @@ Other Clawpack Repositories
 
 The repositories below are not included in the Clawpack tarfile or pip
 install, but changes to these repositories may also be of interest.
+
+- `apps`: the storm surge tutorial notebook was reworked and a new
+  meteorological forcing notebook was added.
 
 - `apps diffs
   <https://github.com/clawpack/apps/compare/v5.13.1...master>`_
