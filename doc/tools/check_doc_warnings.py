@@ -148,6 +148,24 @@ def _scrub_message(msg: str) -> str:
     return _ABSPATH_RE.sub(lambda m: _relativize(m.group(1)), msg)
 
 
+def _display_location(loc: str) -> str:
+    """*loc* with its path made relative but its line numbers kept.
+
+    The signature drops line numbers so the baseline stays stable; this is the
+    other half, for the report, so a reader can go straight to the line:
+
+    ``/abs/doc/doc/foo.rst:123``           -> ``doc/doc/foo.rst:123``
+    ``/abs/mod.py:docstring of pkg.f:7``  -> ``.../mod.py:docstring of pkg.f:7``
+
+    A docstring warning's line number counts from the start of the docstring,
+    not the file.
+    """
+    if not loc:
+        return ''
+    path, sep, rest = loc.partition(':')
+    return _relativize(path) + sep + rest
+
+
 def _signature(match: 're.Match[str]') -> str:
     loc = _normalize_location(match.group('loc').strip())
     level = match.group('level')
@@ -165,8 +183,31 @@ def _always_fail(signature: str) -> str | None:
     return None
 
 
-def collect_warnings() -> set[str]:
-    """Run a dummy sphinx build and return the set of normalized warning signatures."""
+def parse_warnings(lines) -> dict[str, list[str]]:
+    """Map each normalized warning signature to where it occurred.
+
+    The keys are what the baseline compares; the values are the un-normalized
+    locations (line numbers kept) for the report.  A signature can occur more
+    than once, since it carries no line number.
+    """
+    found: dict[str, set[str]] = {}
+    for line in lines:
+        m = _WARNING_RE.match(line.rstrip('\n'))
+        if m:
+            where = found.setdefault(_signature(m), set())
+            loc = _display_location(m.group('loc').strip())
+            if loc:
+                where.add(loc)
+    return {sig: sorted(locs, key=_natural_key) for sig, locs in found.items()}
+
+
+def _natural_key(loc: str) -> list:
+    """Sort ``foo.rst:9`` before ``foo.rst:10``."""
+    return [int(t) if t.isdigit() else t for t in re.split(r'(\d+)', loc)]
+
+
+def collect_warnings() -> dict[str, list[str]]:
+    """Run a dummy sphinx build; see parse_warnings for the result."""
     tmp = tempfile.mkdtemp(prefix='doc_warncheck_')
     warnfile = os.path.join(tmp, 'warnings.txt')
     doctrees = os.path.join(tmp, 'doctrees')
@@ -183,14 +224,10 @@ def collect_warnings() -> set[str]:
     # Run from the source dir so conf.py's relative paths match `make html`.
     proc = subprocess.run(cmd, cwd=SRC_DIR, capture_output=True, text=True)
 
-    signatures: set[str] = set()
+    signatures: dict[str, list[str]] = {}
     if os.path.exists(warnfile):
         with open(warnfile, encoding='utf-8', errors='replace') as fh:
-            for line in fh:
-                line = line.rstrip('\n')
-                m = _WARNING_RE.match(line)
-                if m:
-                    signatures.add(_signature(m))
+            signatures = parse_warnings(fh)
 
     # A crash (bad conf.py, import failure that aborts the build) exits non-zero
     # and may leave no warning file: surface it rather than reporting "clean".
@@ -244,7 +281,13 @@ def main(argv: list[str] | None = None) -> int:
                         help='ignore the baseline and fail on ANY warning')
     args = parser.parse_args(argv)
 
-    current = collect_warnings()
+    found = collect_warnings()
+    current = set(found)
+
+    def show(sig: str, prefix: str = '  ') -> None:
+        print(f"{prefix}{sig}")
+        for loc in found.get(sig, ()):
+            print(f"{' ' * len(prefix)}    at {loc}")
 
     # Grouped by explanation so each class is reported once, with its reason.
     fatal: dict[str, list[str]] = {}
@@ -258,7 +301,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"\n{len(sigs)} warning(s) that are never baselined -- "
                   f"{explanation}:\n")
             for sig in sorted(sigs):
-                print(f"  {sig}")
+                show(sig)
         print("\nThis usually means the environment, not the docs, is wrong: "
               "run\n`python tools/check_doc_env.py` for the underlying import "
               "errors.")
@@ -278,7 +321,7 @@ def main(argv: list[str] | None = None) -> int:
         if current:
             print(f"{len(current)} documentation warning(s) (strict mode):\n")
             for sig in sorted(current):
-                print(f"  {sig}")
+                show(sig)
             return 1
         print("No documentation warnings.")
         return 0
@@ -304,7 +347,7 @@ def main(argv: list[str] | None = None) -> int:
     if new:
         print(f"{len(new)} NEW documentation warning(s):\n")
         for sig in sorted(new):
-            print(f"  {sig}")
+            show(sig)
         print("\nFix these, or run `make checkwarnings-update` if intentional.")
         return 1
 
