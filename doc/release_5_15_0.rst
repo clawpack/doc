@@ -251,7 +251,90 @@ See `geoclaw diffs <https://github.com/clawpack/geoclaw/compare/v5.14.0...master
 Changes to PyClaw
 ------------------
 
-- Better command line interface for gauge comparisons.
+- **Polynomial reconstruction in SharpClaw.**
+  `solver.lim_type` accepts three new values that select linear
+  (unlimited) polynomial reconstruction, with the even stencil parameter
+  `solver.poly_order` equal to 4 (the default), 6, 8, or 10:
+
+  - `'poly'` (4): uses the `poly_order` cells centered on each cell
+    interface, so both sides of the interface get the same value and the
+    spatial discretization adds no numerical dissipation.  Formal order
+    `poly_order`.
+  - `'poly_dissipative'` (5): the same stencil width, shifted one cell
+    upwind.  Formal order `poly_order`.
+  - `'poly_cell_centered'` (6): uses the `poly_order + 1` cells centered
+    on each cell.  Formal order `poly_order + 1`; this is WENO of that
+    order with its linear weights.
+
+  These reconstructions are intended for smooth solutions (the motivating
+  application is electromagnetic waves); they will lead to spurious oscillations
+  for solutions with discontinuities.
+  They are available with Fortran kernels only and are applied to each
+  component of `q` separately.  The number of ghost cells is set
+  automatically.  `lim_type` can be set by name or by integer, and
+  existing WENO settings are unaffected.
+  See https://github.com/clawpack/pyclaw/pull/492
+
+- **SharpClaw setup errors are now Python exceptions.**
+  An unsupported `lim_type`, `weno_order`, or `poly_order`, or a
+  `lim_type` that the chosen kernel language does not implement, now
+  raises `ValueError` or `NotImplementedError` when the solver is set up.
+  Previously these cases reached a Fortran `stop`, which ended the Python
+  process with exit status 0 and no exception.
+
+- **SharpClaw TVD limiters without characteristic decomposition.**
+  When `solver.char_decomp == 0`, `solver.limiters` must now have length
+  1 or `num_eqn` (previously 1 or `num_waves`), since the limiter is
+  applied to each component of `q`.  This affects only problems for which
+  `num_eqn` and `num_waves` differ.
+
+- **Mapped grids require a capacity function.**
+  If `grid.mapc2p` is set to something other than the identity map,
+  `State.is_valid` (called at the start of `Controller.run`) now raises
+  `ValueError` unless the state has an `aux` array and `state.index_capa`
+  is a valid index into it.  Code that used a mapped grid without a
+  capacity function will now stop with this error.
+  See https://github.com/clawpack/pyclaw/pull/752
+
+
+- **Bug fixes.**
+
+  - ForestClaw I/O no longer changes PyClaw ASCII I/O.
+    See https://github.com/clawpack/pyclaw/pull/780
+  - `flux2.f90` and `flux3.f90` in SharpClaw now set `dq` to zero before
+    accumulating into it.  Results from `SharpClawSolver` are unchanged,
+    since they relied on the f2py wrapper providing a zeroed array.
+    See https://github.com/clawpack/pyclaw/pull/777
+  - `petclaw.Domain` can now be created from lower and upper bounds and
+    numbers of cells, e.g. `Domain([0.,0.],[1.,1.],[100,100])`, as
+    `pyclaw.Domain` can.
+  - If the PetClaw HDF5 module cannot be imported, `petclaw.Solution`
+    now raises the underlying import error rather than an
+    `AttributeError`.
+  - Other minor bug fixes.
+
+- **Changes to examples.**
+
+  - `examples/stegoton_1d`: the moving-wall boundary condition did not
+    fill the outermost ghost cell at the lower boundary.  This is fixed,
+    and results with this boundary condition change.
+    See https://github.com/clawpack/pyclaw/pull/757
+  - `examples/euler_2d/euler_2d.py` no longer runs a simulation when it
+    is imported; it now has a `setup()` function like the other examples.
+  - `examples/euler_2d/quadrants.py` can now be run with PETSc.
+  - The regression data for `examples/euler_2d/quadrants.py` with the
+    HLLE solver was regenerated because of the HLLE bug fix in riemann
+    (see above), and `examples/mhd_1d` imports its constants from
+    `clawpack.riemann.mhd_roe_1D_constants`, the new name of that module.
+
+- **Tests.**
+  The PyClaw and PetClaw I/O tests and the ForestClaw tests were not
+  being collected by `pytest`, and some of them could not fail.  They
+  have been rewritten and are now run (the PetClaw I/O tests are still
+  skipped in continuous integration, which has no MPI-enabled `h5py`).
+  Tests now write their output to temporary directories rather than the
+  source tree.  Continuous integration now runs on Linux for each pull
+  request, with debug and optimized builds, and on macOS nightly.
 
 See `pyclaw diffs <https://github.com/clawpack/pyclaw/compare/v5.14.0...master>`_
 
