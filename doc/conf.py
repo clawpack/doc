@@ -170,6 +170,13 @@ html_theme_path = ['_themes']
 html_extra_path = ['extra_files']
 html_theme = 'flask_local'
 
+# Keep autodoc classes and functions out of the sidebar table of contents.
+# Sphinx >= 5.2 lists them there by default, and code-literal names such as
+# `Topography.generate_2d_coordinates()` cannot wrap, so they spill out of
+# flask_local's fixed 220px sidebar over the page text.  The entries remain in
+# the page body.
+toc_object_entries = False
+
 github_fork = 'clawpack'
 html_additional_pages = {'index': 'index.html'}
 
