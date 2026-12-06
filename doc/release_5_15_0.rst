@@ -469,6 +469,7 @@ Changes to PyClaw
   - If the PetClaw HDF5 module cannot be imported, `petclaw.Solution`
     now raises the underlying import error rather than an
     `AttributeError`.
+  - Better command line interface for gauge comparisons.
   - Other minor bug fixes.
 
 - **Changes to examples.**
@@ -494,25 +495,6 @@ Changes to PyClaw
   source tree.  Continuous integration now runs on Linux for each pull
   request, with debug and optimized builds, and on macOS nightly.
 
-- **Added by @mandli:**
-
-- **Bug fixes that may change results.**
-
-  - `dq` is now initialized to zero in the SharpClaw `flux2` and `flux3`.
-  - Fixed an off-by-one error in the ghost cells filled by
-    `moving_wall_bc` in the `stegoton_1d` example.
-  - The `quadrants` reference data was regenerated for the corrected
-    HLLE solver in `riemann`.
-
-- A warning is raised if `mapc2p` is set but the capacity array is not.
-- Fixed the signature of `Domain.__init__`.
-- Removed the remaining uses of `six` from PetClaw.
-- More tests now run under `pytest`, including the ForestClaw and I/O
-  tests.
-- Better command line interface for gauge comparisons.
-
-  .. Pending clawpack/pyclaw#773; drop this item if that PR does not
-     make the release.
 
 See `pyclaw diffs <https://github.com/clawpack/pyclaw/compare/v5.14.0...master>`_
 
