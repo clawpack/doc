@@ -8,7 +8,7 @@ Changes to master since v5.15.0
 
 
 Follow the links to see changes that have been made to the master branch of
-each repository since the last release (v5.15.0) on ???.
+each repository since the last release (v5.15.0) on December 6, 2026
 
 These changes should appear in the next release.  If you need them now,
 see :ref:`developers` for instructions on cloning and installing from the
