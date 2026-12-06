@@ -54,7 +54,7 @@ on:
       - 'doc/**'
       - '.github/workflows/docs-publish.yml'
   pull_request:
-    branches: [dev, v5.14.x]
+    branches: [dev, v5.15.x]
     paths:
       - 'doc/**'
       - '.github/workflows/docs-publish.yml'
@@ -125,7 +125,7 @@ jobs:
           releases: 'true'
 
       # actions/checkout leaves only the checked-out ref as a local branch,
-      # and sphinx-multiversion ignores remote-tracking refs, so v5.14.x
+      # and sphinx-multiversion ignores remote-tracking refs, so v5.15.x
       # would silently vanish from the build -- and it is smv_latest_version,
       # i.e. the whole site root.  This creates the missing local branches
       # (reading the whitelist from conf.py) and then asserts the version set.
