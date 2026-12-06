@@ -18,9 +18,9 @@ name: docs
 
 on:
   pull_request:
-    branches: [dev, v5.14.x]
+    branches: [dev, v5.15.x]
   push:
-    branches: [dev, v5.14.x]
+    branches: [dev, v5.15.x]
   workflow_dispatch:
     inputs:
       update_baseline:
