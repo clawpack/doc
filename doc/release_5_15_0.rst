@@ -6,9 +6,9 @@
 v5.15.0 release notes
 ===============================
 
-Clawpack 5.15.0 was released on ???, 2026. See :ref:`installing`.
+Clawpack 5.15.0 was released on December 6 2026. See :ref:`installing`.
 
-Permanent DOI: https://doi.org/10.5281/zenodo.???
+Permanent DOI: https://doi.org/10.5281/zenodo.TBD (pending)
 
 
 Changes relative to Clawpack 5.14.0 (January 26, 2026) are shown below.
@@ -161,7 +161,7 @@ Changes to classic
 - Other minor changes.
 
 See `classic diffs
-<https://github.com/clawpack/classic/compare/v5.14.0...master>`_
+<https://github.com/clawpack/classic/compare/v5.14.0...v5.15.0>`_
 
 Changes to clawutil
 -------------------
@@ -182,7 +182,7 @@ Changes to clawutil
 
 
 See `clawutil diffs
-<https://github.com/clawpack/clawutil/compare/v5.14.0...master>`_
+<https://github.com/clawpack/clawutil/compare/v5.14.0...v5.15.0>`_
 
 Changes to visclaw
 ------------------
@@ -193,7 +193,7 @@ Changes to visclaw
 - Other minor changes and bug fixes.
 
 See `visclaw diffs
-<https://github.com/clawpack/visclaw/compare/v5.14.0...master>`_
+<https://github.com/clawpack/visclaw/compare/v5.14.0...v5.15.0>`_
 
 Changes to riemann
 ------------------
@@ -223,7 +223,7 @@ Changes to riemann
 - Other minor changes and bug fixes.
 
 See `riemann diffs
-<https://github.com/clawpack/riemann/compare/v5.14.0...master>`_
+<https://github.com/clawpack/riemann/compare/v5.14.0...v5.15.0>`_
 
 Changes to amrclaw
 ------------------
@@ -235,7 +235,7 @@ Changes to amrclaw
 
 
 See `amrclaw diffs
-<https://github.com/clawpack/amrclaw/compare/v5.14.0...master>`_
+<https://github.com/clawpack/amrclaw/compare/v5.14.0...v5.15.0>`_
 
 Changes to geoclaw
 ------------------
@@ -404,7 +404,8 @@ Changes to geoclaw
 
 - **Many other minor changes and bug fixes.**  
 
-See `geoclaw diffs <https://github.com/clawpack/geoclaw/compare/v5.14.0...master>`_
+See `geoclaw diffs
+<https://github.com/clawpack/geoclaw/compare/v5.14.0...v5.15.0>`_
 
 Changes to PyClaw
 ------------------
@@ -496,7 +497,8 @@ Changes to PyClaw
   request, with debug and optimized builds, and on macOS nightly.
 
 
-See `pyclaw diffs <https://github.com/clawpack/pyclaw/compare/v5.14.0...master>`_
+See `pyclaw diffs
+<https://github.com/clawpack/pyclaw/compare/v5.14.0...v5.15.0>`_
 
 ===========================
 Other Clawpack Repositories
@@ -509,10 +511,10 @@ install, but changes to these repositories may also be of interest.
   meteorological forcing notebook was added.
 
 - `apps diffs
-  <https://github.com/clawpack/apps/compare/v5.13.1...master>`_
+  <https://github.com/clawpack/apps/compare/v5.13.1...v5.15.0>`_
 
 - `doc diffs
   <https://github.com/clawpack/doc/compare/v5.12.x...dev>`_
 
 - `docker-files diffs
-  <https://github.com/clawpack/docker-files/compare/v5.13.1...master>`_
+  <https://github.com/clawpack/docker-files/compare/v5.13.1...v5.15.0>`_
