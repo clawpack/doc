@@ -199,20 +199,34 @@ Build from a clean clone::
     git submodule update
     pip install build twine
     python -m build
+    twine check --strict dist/*.tar.gz
+
+This creates a source package (`.tar.gz`) and then builds a wheel (`.whl`) from
+it, which checks that the source package compiles.
+
+**Upload only the source package, not the wheel.**  Some of the wheel's compiled
+modules, including the PyClaw solvers, link to the `libgfortran` of the machine
+it was built on.  On a machine that does not have that library in the same place,
+the wheel installs but those modules fail to import.  Bundling the library in the
+wheel would mean also distributing GCC's `libquadmath`, which is under the LGPL.
 
 To upload you need a PyPI account and must be listed as a maintainer of
 Clawpack.  Upload to the test server first::
 
-    twine upload --repository-url https://test.pypi.org/legacy/ dist/*
+    twine upload --repository-url https://test.pypi.org/legacy/ dist/*.tar.gz
 
-Check that the page looks right and that it installs::
+Check that the page looks right and that it installs (this compiles Clawpack, so
+it requires `gfortran`).  Install the requirements from the real PyPI first,
+since the test server has only outdated versions of some of them::
 
     pip uninstall clawpack
-    pip install --no-cache-dir --index-url https://test.pypi.org/simple/ clawpack
+    pip install meson-python ninja numpy matplotlib scipy
+    pip install --no-cache-dir --no-deps --no-build-isolation \
+        --index-url https://test.pypi.org/simple/ clawpack==5.x.x
 
 Then do the real upload::
 
-    twine upload dist/*
+    twine upload dist/*.tar.gz
 
 .. _howto_release_archive:
 
