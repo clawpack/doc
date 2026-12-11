@@ -93,8 +93,10 @@ def _check(app, exception, handler):
         if os.path.commonpath([where, os.path.realpath(root)]) != os.path.realpath(root):
             raise ExtensionError(
                 f'clawpack was imported from {where}, not from the tree this '
-                f'version documents ({root}).  An installed clawpack is '
-                'shadowing it; build in a virtualenv without one.')
+                f'version documents ({root}).  Either an installed clawpack '
+                'is shadowing it (build in a virtualenv without one), or '
+                'something put another tree back on sys.path after '
+                '_use_version_tree ran (check config-inited priorities).')
     if handler.failures:
         raise ExtensionError(
             f'autodoc could not import {len(handler.failures)} target(s) '
@@ -103,7 +105,12 @@ def _check(app, exception, handler):
 
 
 def setup(app):
-    app.connect('config-inited', _use_version_tree, priority=100)
+    # Must run *after* sphinx-multiversion's own config-inited handler
+    # (default priority 500).  That handler re-executes the version's own
+    # conf.py (Config.read) to recover its `today`, and every conf.py since
+    # v5.15.x does sys.path.insert(0, claw_root()) -- so a swap done earlier
+    # is undone and $CLAW shadows the release tree again.
+    app.connect('config-inited', _use_version_tree, priority=900)
     handler = _ImportFailures()
     # Sphinx's loggers are all children of "sphinx"; a handler there sees
     # autodoc's warnings, including ones replayed from parallel workers.
