@@ -28,6 +28,7 @@ try:
 except:
     print("$CLAW/apps must point to the apps repository")
 
+apps_dir = '/Users/rjl/git/clawpack/apps'  # TESTING
 static_apps_dir = os.path.join(CLAW,'doc','gallery','_static','apps')
 
 
@@ -42,6 +43,7 @@ all_notebooks = [ \
     'notebooks/geoclaw/chile2010a/chile2010a.ipynb',
     'notebooks/geoclaw/chile2010b/chile2010b.ipynb',
     'notebooks/geoclaw/IslandBuffering.ipynb',
+    'notebooks/geoclaw/TopoFileDemo.ipynb',
     'notebooks/amrclaw/advection_2d_square/amrclaw_advection_2d_square.ipynb',
     'notebooks/amrclaw/RuledRectangles.ipynb',
     'notebooks/classic/advection_1d/advection_1d.ipynb',
@@ -63,6 +65,13 @@ if 0:
     notebooks = ['notebooks/geoclaw/MarchingFront.ipynb',
         'notebooks/geoclaw/ForceDry.ipynb',
         'notebooks/geoclaw/MakeFlagregionsCoast.ipynb']
+if 0:
+    notebooks = ['notebooks/geoclaw/topo_func_demo.ipynb',
+        'notebooks/geoclaw/dtopotools_examples.ipynb',
+        'notebooks/geoclaw/TopoFileDemo.ipynb']
+if 1:
+    notebooks = ['notebooks/geoclaw/topotools_examples.ipynb',
+        'notebooks/geoclaw/dtopotools_examples.ipynb']
 
 
 skipped = []

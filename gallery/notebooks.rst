@@ -71,6 +71,10 @@ Examples using GeoClaw
 * `topotools_examples <_static/apps/notebooks/geoclaw/topotools_examples.html>`_
   illustrates some of the tools from :ref:`topotools_module`.
 
+* `TopoFileDemo <_static/apps/notebooks/geoclaw/TopoFileDemo.html>`_
+  illustrates the new `topotools.TopoFile` class introduced in v5.15.0, see
+  :ref:`topochanges`.
+
 * `dtopotools_examples <_static/apps/notebooks/geoclaw/dtopotools_examples.html>`_
   illustrates some of the tools from :ref:`dtopotools_module`.
 
