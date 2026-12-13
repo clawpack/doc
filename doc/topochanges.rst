@@ -1,17 +1,11 @@
 .. _topochanges:
 
 *****************************************************************
-Changes to topo and dtopo handling (planned for v5.15.0)
+Changes to topo and dtopo handling in v5.15.0
 *****************************************************************
 
 Many changes are being implemented in the way topo and dtopo
 files are handled, in both the Python tools and the Fortran code.
-
-
-.. warning :: Some of this work is still being debugged and code
-   on the master branch may not work as advertised.  Interfaces
-   and parameter names are still evolving.  Please test this code
-   but be aware of these warnings.
 
 .. seealso::
    - :ref:`topotools`
@@ -21,6 +15,8 @@ files are handled, in both the Python tools and the Fortran code.
    - :ref:`topo_order`
    - :ref:`dtopo`
    - :ref:`dtopotools_module`
+   - The notebook `$CLAW/apps/notebooks/geoclaw/TopoFileDemo.ipynb
+     <https://www.clawpack.org/gallery/_static/apps/notebooks/geoclaw/TopoFileDemo.html>`_
    - The file `$CLAW/geoclaw/dev/design/topo_input_roadmap.md`
 
 Major changes to topo file handling

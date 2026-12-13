@@ -269,6 +269,9 @@ Changes to geoclaw
   `geoclaw.dtopotools.DTopography` that are read in from a file or created
   by other means. Check the documentation for changes to functions (and
   their arguments) and other attributes now available for these four classes.
+  See also the new Jupyter notebook
+  `$CLAW/apps/notebooks/geoclaw/TopoFileDemo.ipynb <https://www.clawpack.org/gallery/_static/apps/notebooks/geoclaw/TopoFileDemo.html>`_
+  for example usage.
 
 - **Specifying topo or dtopo operations in setrun.**
   Rather than having to preprocess DEMs to create topofiles that are cropped,
