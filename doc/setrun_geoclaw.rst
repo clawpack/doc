@@ -241,6 +241,15 @@ settings in Python and returns the
      - bool
      - ``False``
      - If ``True``, flip the sign of every value.
+   * - ``assume_units``
+     - str or None
+     - ``None``
+     - netCDF only.  Unit of an elevation variable with no ``units``
+       attribute, treated as if the file declared it: ``'m'`` silences the
+       missing-units warning; another length unit (``'cm'``, ``'km'``,
+       ``'ft'``, ...) is converted to meters.  ``None`` reads such a file as
+       meters with a warning.  Ignored when the file declares ``units``; an
+       error on an ASCII entry.  See :ref:`netcdf_input`.
 
 ``datum`` (e.g. ``'NAVD88'``) may also be given.  It is informational: it is
 not applied, but ``make data`` warns when the listed files declare different
@@ -255,6 +264,9 @@ datums.
 
    - ``buffer`` is in grid points, not degrees, and must be a whole number.
      With ``coarsen > 1`` it counts coarsened points.
+
+   - Units are resolved first, so ``z_shift`` is in meters even for a file
+     converted with ``assume_units`` or a declared non-meter unit.
 
    - ``negate_z`` is independent of the ``topo_type < 0`` sign convention.
      If both ``topo_type < 0`` **and** ``negate_z=True`` are active, two
@@ -300,7 +312,9 @@ Example using several settings::
    ``DTopoFile`` takes the same settings as ``TopoFile``, but Fortran applies
    only ``x_shift``, ``y_shift``, ``z_shift`` and ``negate_z`` for dtopo so
    far; ``make data`` refuses an entry that sets ``crop_extent``,
-   ``coarsen``, ``buffer`` or ``align``.
+   ``coarsen``, ``buffer`` or ``align``.  ``assume_units`` (netCDF only)
+   states the unit of a deformation variable with no ``units`` attribute,
+   as for ``TopoFile``.
 
    For a netCDF file it also takes ``time_reference``, the date of
    simulation t = 0, e.g. ``'2011-03-11T05:46:24'`` for the origin time of an

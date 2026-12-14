@@ -65,6 +65,14 @@ See `amrclaw diffs
 Changes to geoclaw
 ------------------
 
+- A netCDF file with no ``units`` attribute on its data can now have its
+  unit stated in ``setrun.py`` instead of by editing the file:
+  ``TopoFile(..., assume_units='m')`` and ``DTopoFile(..., assume_units='m')``
+  for topography and deformation, and ``storm.met_assume_units =
+  {'pressure': 'mbar'}`` for gridded met forcing.  A converting unit (e.g.
+  ``'km'``) is applied by Fortran through the descriptor's scale factor.
+  netCDF only; see :ref:`netcdf_input`.
+
 See `geoclaw diffs <https://github.com/clawpack/geoclaw/compare/v5.15.0...master>`_
 
 

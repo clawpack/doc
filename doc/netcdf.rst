@@ -60,10 +60,11 @@ What your file must provide
    emitted noting the conversion), and an unrecognized unit is an error.
    A variable with **no** ``units`` attribute, common in NCEI coastal DEMs,
    is read as meters with a warning; the magnitude check still catches a
-   file that is clearly in another unit.  Pass ``assume_units`` to
-   ``Topography.read`` (or ``TopoInspector``) to state the unit of such a
-   file: ``'m'`` silences the warning, and another unit (e.g. ``'km'``) is
-   converted.
+   file that is clearly in another unit.  To state the unit of such a file,
+   set ``assume_units`` on its ``TopoFile`` in ``setrun.py`` (see below), or
+   pass it to ``Topography.read`` (or ``TopoInspector``) in Python: ``'m'``
+   silences the warning, and another length unit (e.g. ``'km'``) is
+   converted.  A ``units`` attribute in the file always takes precedence.
 -  1D coordinate variables for latitude and longitude with recognizable
    names (``lat``/``latitude``/``y`` and ``lon``/``longitude``/``x`` are
    all detected). Curvilinear (2D coordinate) grids are not currently
@@ -84,6 +85,19 @@ other topography file:
 ``make data`` inspects the file and writes what Fortran needs to read it
 into ``topo.data`` (see :ref:`netcdf_descriptor_block`).  The list form
 ``[4, 'bathy.nc']`` also still works.
+
+If the elevation variable has no ``units`` attribute, state its unit rather
+than editing the file:
+
+.. code:: python
+
+   rundata.topo_data.topofiles.append(
+       TopoFile('bathy.nc', 4, assume_units='m'))
+
+``make data`` resolves the unit and records the conversion factor in
+``topo.data`` (``nc_scale_factor``), which Fortran applies when it reads the
+file.  ``assume_units`` applies only to netCDF files; setting it on an ASCII
+entry is an error, since ASCII topography is always read as meters.
 
 The elevation variable is found automatically using a two-step search:
 
@@ -214,8 +228,11 @@ which shrinks a typical sparse dtopo file several-fold while remaining
 directly readable; an integer level or a dict is also accepted.  A
 recognized non-meter unit (e.g. ``km``) is converted automatically on read,
 exactly as for topography, and an unrecognized unit raises.  A deformation
-variable with no ``units`` is read as meters with a warning.  ASCII dtopo
-files cannot declare units and are read as meters.
+variable with no ``units`` is read as meters with a warning; set
+``assume_units`` on its :class:`~clawpack.geoclaw.dtopotools.DTopoFile` in
+``setrun.py`` (e.g. ``DTopoFile('dtopo.nc', 4, assume_units='cm')``), or pass
+it to ``DTopography.read``, to state the unit instead.  ASCII dtopo files
+cannot declare units and are read as meters.
 
 **Time axis.**  By default the time coordinate is written as a bare CF
 duration, ``units = "seconds"``, holding simulation-relative times.  If you
@@ -295,9 +312,18 @@ the conversion).  An unrecognized or dimensionally incompatible unit raises.
 **Missing units.**  When a variable has **no** ``units`` attribute, GeoClaw
 falls back to the unit documented by the storm *format* if it is known: for
 NWS13/OWI files, pressure is taken as ``mbar`` (and converted to ``Pa``) and
-wind as ``m/s``.  Otherwise a missing unit raises, unless you pass
-``assume_units=True`` to ``MetInspector`` to declare that the variables are
-already in contract units.
+wind as ``m/s``.  Otherwise a missing unit raises.  To state the unit, set
+``met_assume_units`` on the ``Storm`` before writing the descriptor, a dict
+from role (``'wind_u'``, ``'wind_v'``, ``'pressure'``) to unit::
+
+   storm.met_assume_units = {'pressure': 'mbar'}
+
+Each named role is treated as if the file had declared that unit, so it is
+converted like one (here ``mbar`` to ``Pa``), and it takes precedence over
+the format's documented default.  A ``units`` attribute in the file still
+wins.  The same mapping can be passed as ``assume_units=`` to
+``MetInspector`` directly; the older ``assume_units=True`` is deprecated.
+``met_assume_units`` applies only to netCDF forcing.
 
 **Magnitude sanity check.**  After units resolve, GeoClaw runs a bounded
 min/max check on wind and pressure.  A pressure field that is ~1000x too
