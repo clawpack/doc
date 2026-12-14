@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Code bugs and feature requests
+    url: https://github.com/clawpack/clawpack/issues
+    about: For problems with the code, open an issue in the relevant repository (e.g. geoclaw, pyclaw, amrclaw); use the top-level clawpack repository if unsure.
+  - name: Usage questions (claw-users)
+    url: https://groups.google.com/g/claw-users
+    about: Questions about using Clawpack.

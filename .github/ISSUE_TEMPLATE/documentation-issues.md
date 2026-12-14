@@ -7,3 +7,8 @@ assignees: ''
 
 ---
 
+## Summary
+
+<!-- In your own words: which page or section, and what is wrong or missing?
+If AI tools helped write this issue, put that text below your summary in a collapsed
+<details> block whose <summary> names the tool. See https://github.com/clawpack/clawpack/blob/master/AI_POLICY.md -->
