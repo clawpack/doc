@@ -29,7 +29,15 @@ When preparing contributions, please follow the guidelines in
       
     * Make sure all tests pass and all the built-in examples run correctly.
 
-    * Be verbose and detailed in your commit messages and your pull request.
+    * Open your pull request with a short summary, in your own words, of
+      what problem it solves and how; put longer detail below it. Commit
+      messages should still explain what changed and why.
+
+    * If you use AI tools, follow the `Clawpack AI policy
+      <https://github.com/clawpack/clawpack/blob/master/AI_POLICY.md>`_.
+      Commits where AI meaningfully helped need an ``Assisted-by:`` trailer
+      and a sign-off (``git commit -s``). Coding agents should read
+      ``AGENTS.md`` at the top of the clawpack repository.
 
     * It may be wise to have one of the maintainers look at your changes before
       they are complete
