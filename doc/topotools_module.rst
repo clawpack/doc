@@ -41,6 +41,12 @@ in this order:
    similar to what is done by
    :meth:`~clawpack.geoclaw.topotools.Topography.crop`.
 
+Before any of these, the values are converted to meters.  For a netCDF file
+whose elevation variable has no ``units`` attribute, ``assume_units`` states
+the unit (``'m'`` silences the missing-units warning, ``'km'`` converts); it
+is an error on an ASCII file, which is always read as meters.  See
+:ref:`netcdf_input`.
+
 Set them before calling ``read()``, e.g.::
 
    from clawpack.geoclaw import topotools
