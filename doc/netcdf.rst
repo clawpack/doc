@@ -268,8 +268,10 @@ Supported source formats:
 - **Generic CF-compliant NetCDF**: requires variable name mapping if
   names are non-standard
 
-Not yet supported: raw WRF output (requires preprocessing due to
-curvilinear grid and string-encoded time axis).
+The data must be on a rectilinear lon-lat grid; see
+:ref:`met_data_layouts` for what is supported and what must be regridded
+first.  Raw WRF output is not supported (curvilinear grid and
+string-encoded time axis) and needs preprocessing.
 
 Required variables and units
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
